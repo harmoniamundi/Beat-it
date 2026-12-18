@@ -192,8 +192,8 @@ la batterie s'affiche même si elle est repliée. Le suivi de la chanson marche 
   de l'étape suivante (même ligne, même instrument), sonne d'un seul tenant, sans être rejouée, comme d'une boucle à l'autre.
   Un petit trait vert entre deux étapes montre qu'une note passe de l'une à l'autre. On le coupe partout avec la case « Relier les notes d'une mesure à la suivante ».
 - **Suivre** (à côté de « Chanson », visible en mode Chanson) : pendant la lecture, l'affichage passe tout seul au pattern qui joue, avec sa tête de lecture.
-  Choisir soi-même un autre pattern pendant la lecture coupe le suivi (pour le modifier tranquillement) ; un clic sur « Suivre » le relance.
-  Ce réglage est gardé dans le navigateur, hors projets et hors historique ; changer de pattern en suivant ne crée pas d'étape d'annulation.
+  Choisir soi-même un autre pattern pendant la lecture met le suivi en pause (pour le modifier tranquillement) ; un clic sur « Suivre » le relance,
+  et chaque nouvelle lecture repart en suivant. Rien n'est mémorisé ; changer de pattern en suivant ne crée pas d'étape d'annulation.
 - **Grilles fixes en mode Chanson** : la grille de mélodie montre les lignes de couches (2e, 3e instrument sur un même degré) de tous les patterns
   de la chanson, même vides dans le pattern affiché. Elle garde donc la même taille d'un pattern à l'autre : rien ne saute pendant la lecture.
 - Tout est enregistré avec le projet (projets, export, annuler / refaire). Les anciennes sauvegardes sont reprises : leur motif devient le pattern A.

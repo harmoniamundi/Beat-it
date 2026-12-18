@@ -344,10 +344,10 @@ let AU = SeqAudio, humOn = true;
 const CLICK_KEY = 'sequenceur-clic-v1';
 let clickOn = false, countIn = false;
 try { const c = JSON.parse(localStorage.getItem(CLICK_KEY)); clickOn = !!(c && c.on); countIn = !!(c && c.count); } catch (e) { /* ignoré */ }
-// « Suivre la lecture » (mode Chanson) : l'affichage passe au pattern qui joue. Réglage de l'outil, gardé à part lui aussi.
-const FOLLOW_KEY = 'sequenceur-suivre-v1';
+// « Suivre la lecture » (mode Chanson) : l'affichage passe au pattern qui joue. Toujours actif au départ de chaque lecture ;
+// choisir soi-même un pattern pendant la lecture le met en pause jusqu'à l'arrêt (ou jusqu'à un clic sur « Suivre »). Rien n'est mémorisé.
 let followOn = true;
-try { followOn = localStorage.getItem(FOLLOW_KEY) !== '0'; } catch (e) { /* ignoré */ }
+try { localStorage.removeItem('sequenceur-suivre-v1'); } catch (e) { /* ancien réglage mémorisé : on l'efface */ }
 const humTime = () => humOn && state.hum.t ? (Math.random() * 2 - 1) * HUM_TIME * state.hum.t / 100 : 0;
 const humVel = () => humOn && state.hum.v ? 1 + (Math.random() * 2 - 1) * HUM_VEL * state.hum.v / 100 : 1;
 // Un son ne part jamais dans le passé : un décalage vers l'avant est limité par l'horloge audio
@@ -546,6 +546,7 @@ function draw() {
 function start() {
     if (!SeqAudio.init()) return;
     playing = true;
+    if (!followOn) setFollow(true);          // chaque lecture repart en suivant la chanson
     tick = countIn ? -state.div : 0;
     sg.on = false;
     wrapCarry = {};
@@ -2228,7 +2229,6 @@ function renderFollow() {
 }
 function setFollow(on) {
     followOn = !!on;
-    try { localStorage.setItem(FOLLOW_KEY, followOn ? '1' : '0'); } catch (e) { /* ignoré */ }
     renderFollow();
 }
 function onPatClick(e) {
