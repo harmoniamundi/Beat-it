@@ -68,7 +68,9 @@ Ensuite l'appli s'ouvre comme une application et joue même sans réseau.
   flèches ← → au clavier quand la poignée a le focus. Tirée presque jusqu'au bord, la colonne se replie (le premier bouton de l'en-tête la rouvre).
   La largeur est gardée dans le navigateur.
 - **Barres des grilles** : *Régler les pas* et *Générer* restent visibles ; les autres actions sont dans le menu **⋯**
-  (batterie : Accents, Au hasard, Vider ; mélodie : Boucle, ↓ / ↑ Degré, Au hasard, Vider ; patterns : Copier, Coller).
+  (batterie : Accents, Au hasard ; mélodie : Boucle, ↓ / ↑ Degré, Au hasard ; patterns : Copier, Coller).
+- **Vider** : un bouton à côté de « Générer » dans la barre de chaque grille vide la batterie seule, ou la mélodie seule (couches comprises),
+  du pattern affiché. ⌘Z annule.
 - **Mélodie** : la ligne de résumé montre la fondamentale, la gamme, le style et **tous les instruments présents dans la grille** du pattern affiché ;
   l'instrument des cases y est mis en avant (en pointillés s'il n'est pas encore dans la grille). Un clic sur un instrument en fait l'instrument des cases.
   Le chevron replie ou déplie les menus de gamme et la palette d'instruments.

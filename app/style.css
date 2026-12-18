@@ -496,6 +496,7 @@ body.insp-open { padding-bottom: 56vh; }
 /* Bouton « Générer » (proposition dans le style) */
 .btn-gen { background: rgba(168, 85, 247, 0.18); border-color: rgba(168, 85, 247, 0.55); color: var(--purple-300); }
 .btn-gen:hover { background: rgba(168, 85, 247, 0.3); color: #fff; }
+.btn-clear:hover { background: rgba(244, 63, 94, 0.22); border-color: rgba(244, 63, 94, 0.6); color: #fff; }   /* Vider : rouge au survol seulement */
 
 /* Choix du style, en tête de la colonne de gauche */
 .sel-purple.sel-wide { width: 100%; min-width: 0; }
