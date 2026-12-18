@@ -23,6 +23,9 @@
     <header class="hdr">
         <span class="hdr-title">Séquenceur pas à pas</span>
         <div class="hdr-tools" role="group" aria-label="Historique et projets">
+            <button type="button" id="asideBtn" class="btn-ico aside-btn" aria-expanded="true" aria-controls="aside" title="Masquer la colonne de réglages" aria-label="Masquer la colonne de réglages">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+            </button>
             <button type="button" id="undo" class="btn-ico" disabled title="Annuler (⌘Z ou Ctrl+Z)" aria-label="Annuler">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3 2.5 6l3 3"/><path d="M2.8 6H9a4 4 0 0 1 0 8H6"/></svg>
             </button>
@@ -48,6 +51,7 @@
                 <span class="unit">BPM</span>
                 <button type="button" id="bpmUp" aria-label="Accélérer d'un battement par minute">+</button>
             </div>
+            <button type="button" id="tap" class="btn-ico tap-btn" title="Tap tempo : tapez en rythme (4 fois ou plus)" aria-label="Tap tempo : tapez en rythme">Tap</button>
             <button type="button" id="play" class="btn-play" aria-label="Jouer ou arrêter (barre d'espace)">
                 <svg id="icoPlay" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3 1.5v11l9-5.5z"/></svg>
                 <svg id="icoStop" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true" hidden><rect x="2.5" y="2.5" width="9" height="9" rx="1.5"/></svg>
@@ -60,11 +64,17 @@
 
         <aside id="aside" class="aside">
             <button type="button" id="asideToggle" class="aside-toggle" aria-expanded="false" aria-controls="asideBody">
-                <span>Réglages : style, tempo, pas, volumes</span>
+                <span>Réglages : rythme et options</span>
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>
             </button>
 
             <div id="asideBody">
+
+                <div id="asideTabs" class="seg aside-tabs" role="tablist" aria-label="Réglages">
+                    <button type="button" role="tab" data-tab="rythme">Rythme</button>
+                    <button type="button" role="tab" data-tab="options">Options</button>
+                </div>
+                <div class="tab-pane" data-pane="rythme">
 
                 <div class="block">
                     <label class="lbl" for="preset">Style</label>
@@ -72,17 +82,13 @@
                     <p class="hint">Règle la batterie, le tempo, le swing et la subdivision. « Générer » (batterie et mélodie) propose une version dans ce style.</p>
                 </div>
 
-                <div class="card">
+                <div class="card" hidden><!-- tempo : dans l'en-tête (gardé ici, caché, pour le code) -->
                     <div class="lbl-blue">Tempo</div>
                     <div class="tempo-line">
                         <input id="bpmBig" class="bpm-big" type="number" inputmode="numeric" min="40" max="220" step="1" value="100" aria-label="Tempo en battements par minute">
                         <span class="muted">BPM (la noire)</span>
                     </div>
                     <input id="tempo" class="rng" type="range" min="40" max="220" step="1" value="100" aria-label="Curseur de tempo">
-                    <div class="row-between" style="margin-top:0.5rem">
-                        <span class="muted">Tapez en rythme :</span>
-                        <button type="button" id="tap" class="btn-sm">Tap tempo</button>
-                    </div>
                 </div>
 
                 <div class="block">
@@ -118,6 +124,9 @@
                     <p class="hint">De petits écarts aléatoires de placement (jusqu'à 18 ms) et de force, pour un jeu moins mécanique.</p>
                 </div>
 
+                </div>
+                <div class="tab-pane" data-pane="options" hidden>
+
                 <div class="block">
                     <span class="lbl">Même note, même instrument</span>
                     <div id="sameMode" class="seg" role="group" aria-label="Cases voisines du même instrument sur un même degré">
@@ -137,25 +146,23 @@
                 </div>
 
                 <div class="block">
-                    <span class="lbl">Volumes</span>
-                    <div class="vrow">
-                        <span>Batterie</span>
-                        <input id="volDrums" class="rng" type="range" min="0" max="100" step="1" value="80" aria-label="Volume de la batterie">
-                        <output id="volDrumsOut" for="volDrums">80</output>
-                    </div>
-                    <div class="vrow">
-                        <span>Mélodie</span>
-                        <input id="volMel" class="rng emerald" type="range" min="0" max="100" step="1" value="70" aria-label="Volume de la mélodie">
-                        <output id="volMelOut" for="volMel">70</output>
-                    </div>
-                    <span class="lbl mix-title">Instruments de la mélodie</span>
-                    <div id="insMix" class="ins-mix"></div>
+                    <span class="lbl">Aides</span>
+                    <label class="chk"><input id="hintsAll" type="checkbox"> Afficher toutes les explications</label>
+                    <p class="hint">Sinon, chaque explication s'affiche d'un clic sur le petit « ? » à côté de son titre.</p>
+                </div>
+
                 </div>
 
             </div>
         </aside>
 
         <main id="main" class="main">
+
+            <nav id="viewTabs" class="view-tabs" role="tablist" aria-label="Vues">
+                <button type="button" role="tab" data-view="compose">Composer</button>
+                <button type="button" role="tab" data-view="mix">Mixer</button>
+                <button type="button" role="tab" data-view="arrange">Arranger</button>
+            </nav>
 
             <!-- Barre du « plein écran » (affichée seulement dans ce mode) : quelles grilles, patterns, lecture, sortie -->
             <div id="fsBar" class="fs-bar" hidden>
@@ -180,15 +187,22 @@
                         <h2 id="patTitle">Patterns</h2>
                         <div id="patBtns" class="pat-btns" role="group" aria-labelledby="patTitle"></div>
                     </div>
+                    <button type="button" id="songToggle" class="btn-sm btn-toggle" aria-pressed="false" title="Enchaîner les patterns : la chanson">Chanson</button>
+                    <div id="songList" class="song-list" aria-label="Étapes de la chanson" hidden></div>
                     <div class="bar-tools">
-                        <button type="button" id="patCopy" class="btn-sm" title="Copier le pattern affiché (batterie, mélodie, réglages)">Copier</button>
-                        <button type="button" id="patPaste" class="btn-sm" disabled title="Coller par-dessus le pattern affiché">Coller</button>
-                        <button type="button" id="songToggle" class="btn-sm btn-toggle" aria-pressed="false" title="Enchaîner les patterns : la chanson">Chanson</button>
-                        <button type="button" id="songFollow" class="btn-sm btn-toggle" aria-pressed="true" hidden title="Pendant la lecture de la chanson, afficher le pattern qui joue">Suivre</button>
+                        <button type="button" id="songFollow" class="btn-ico btn-ico-sm follow-btn" aria-pressed="true" hidden title="Suivre la lecture : afficher le pattern qui joue" aria-label="Suivre la lecture">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>
+                        </button>
+                        <div class="more">
+                            <button type="button" class="btn-sm more-btn" aria-haspopup="true" aria-expanded="false" title="Autres actions" aria-label="Autres actions sur les patterns">⋯</button>
+                            <div class="more-menu" hidden>
+                                <button type="button" id="patCopy" title="Copier le pattern affiché (batterie, mélodie, réglages)">Copier le pattern</button>
+                                <button type="button" id="patPaste" disabled title="Coller par-dessus le pattern affiché">Coller sur le pattern</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div id="songBox" class="song-box" hidden>
-                    <div id="songList" class="song-list" aria-label="Étapes de la chanson"></div>
                     <p id="songEmpty" class="hint" hidden>La chanson est vide : ajoutez des étapes, ou arrêtez le mode Chanson pour jouer le pattern affiché.</p>
                     <div id="songEdit" class="song-edit" hidden>
                         <div class="fx">
@@ -217,11 +231,16 @@
                         <button type="button" class="btn-ico btn-ico-sm fs-open" data-fs="drum" title="Plein écran : batterie seule" aria-label="Plein écran : batterie seule"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6"/><path d="M10 2.5h3.5V6"/><path d="M13.5 10v3.5H10"/><path d="M6 13.5H2.5V10"/></svg></button>
                     </div>
                     <div class="bar-tools">
-                        <button type="button" id="accMode" class="btn-sm btn-toggle" aria-pressed="false" title="Toucher un pas change sa force : normal, accent, fantôme">Accents</button>
                         <button type="button" id="editDrums" class="btn-sm btn-toggle" aria-pressed="false" title="Touchez un pas pour régler sa probabilité, sa condition, ses répétitions et ses verrous">Régler les pas</button>
                         <button type="button" id="drumGen" class="btn-sm btn-gen">Générer</button>
-                        <button type="button" id="drumRand" class="btn-sm" title="Rythme tiré au hasard, sans tenir compte du style">Au hasard</button>
-                        <button type="button" id="drumClear" class="btn-sm">Vider</button>
+                        <div class="more">
+                            <button type="button" class="btn-sm more-btn" aria-haspopup="true" aria-expanded="false" title="Autres actions" aria-label="Autres actions sur la batterie">⋯</button>
+                            <div class="more-menu" hidden>
+                                <button type="button" id="accMode" class="btn-toggle" aria-pressed="false" title="Toucher un pas change sa force : normal, accent, fantôme">Accents</button>
+                                <button type="button" id="drumRand" title="Rythme tiré au hasard, sans tenir compte du style">Au hasard</button>
+                                <button type="button" id="drumClear">Vider</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div id="drumBody" class="fold-body">
@@ -241,24 +260,28 @@
                 <div class="bar">
                     <div class="bar-left">
                         <h2 id="melTitle">Mélodie</h2>
-                        <span id="rootBadge" class="badge blue">C</span>
-                        <span id="scaleBadge" class="badge emerald">Majeure (ionien)</span>
-                        <span id="styleBadge" class="badge purple" title="Style suivi par « Générer »">Rock</span>
                         <button type="button" class="btn-ico btn-ico-sm fs-open" data-fs="mel" title="Plein écran : mélodie seule" aria-label="Plein écran : mélodie seule"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6"/><path d="M10 2.5h3.5V6"/><path d="M13.5 10v3.5H10"/><path d="M6 13.5H2.5V10"/></svg></button>
                     </div>
                     <div class="bar-tools">
-                        <button type="button" id="melLane" class="btn-sm lane-btn" title="Longueur et sens de la boucle de la mélodie">Boucle 16 →</button>
-                        <button type="button" id="melDown" class="btn-sm" title="Descendre toute la mélodie d'un degré de la gamme" aria-label="Descendre toute la mélodie d'un degré">↓ Degré</button>
-                        <button type="button" id="melUp" class="btn-sm" title="Monter toute la mélodie d'un degré de la gamme" aria-label="Monter toute la mélodie d'un degré">↑ Degré</button>
                         <button type="button" id="editMel" class="btn-sm btn-toggle" aria-pressed="false" title="Touchez un pas pour régler sa probabilité, sa condition, ses répétitions et ses verrous">Régler les pas</button>
                         <button type="button" id="melGen" class="btn-sm btn-gen">Générer</button>
-                        <button type="button" id="melRand" class="btn-sm" title="Phrase tirée au hasard, sans tenir compte du style">Au hasard</button>
-                        <button type="button" id="melClear" class="btn-sm">Vider</button>
+                        <div class="more">
+                            <button type="button" class="btn-sm more-btn" aria-haspopup="true" aria-expanded="false" title="Autres actions" aria-label="Autres actions sur la mélodie">⋯</button>
+                            <div class="more-menu" hidden>
+                                <button type="button" id="melLane" class="lane-btn" title="Longueur et sens de la boucle de la mélodie">Boucle 16 →</button>
+                                <button type="button" id="melDown" data-keep title="Descendre toute la mélodie d'un degré de la gamme" aria-label="Descendre toute la mélodie d'un degré">↓ Degré</button>
+                                <button type="button" id="melUp" data-keep title="Monter toute la mélodie d'un degré de la gamme" aria-label="Monter toute la mélodie d'un degré">↑ Degré</button>
+                                <button type="button" id="melRand" title="Phrase tirée au hasard, sans tenir compte du style">Au hasard</button>
+                                <button type="button" id="melClear">Vider</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <button type="button" id="melSetFold" class="fold-line" aria-expanded="true" aria-controls="melSetBody" title="Replier les réglages de la gamme et l'instrument des cases">
-                    <svg class="fold-chev" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg><span class="fold-line-label">Gamme et instrument des cases</span>
-                    <span id="foldIns" class="fold-ins"><span class="dot"></span><span id="foldInsName">Piano</span></span>
+                    <svg class="fold-chev" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg><span id="rootBadge" class="badge blue">C</span>
+                    <span id="scaleBadge" class="badge emerald">Majeure (ionien)</span>
+                    <span id="styleBadge" class="badge purple" title="Style suivi par « Générer »">Rock</span>
+                    <span id="foldIns" class="fold-ins" title="Instrument des cases"><span class="dot"></span><span id="foldInsName">Piano</span></span>
                 </button>
                 <div id="melSetBody" class="fold-body">
                 <div class="mel-controls">
@@ -296,6 +319,40 @@
                     </div>
                     <div id="melRows" class="mrows"></div>
                 </div>
+            </section>
+
+            <section id="mixPanel" class="panel view-panel" aria-labelledby="mixTitle">
+                <div class="bar"><div class="bar-left"><h2 id="mixTitle">Mixage</h2></div></div>
+                <div class="mix-body">
+                    <div class="mix-col">
+                <div class="block">
+                        <span class="lbl">Volumes généraux</span>
+                        <div class="vrow">
+                            <span>Batterie</span>
+                            <input id="volDrums" class="rng" type="range" min="0" max="100" step="1" value="80" aria-label="Volume de la batterie">
+                            <output id="volDrumsOut" for="volDrums">80</output>
+                        </div>
+                        <div class="vrow">
+                            <span>Mélodie</span>
+                            <input id="volMel" class="rng emerald" type="range" min="0" max="100" step="1" value="70" aria-label="Volume de la mélodie">
+                            <output id="volMelOut" for="volMel">70</output>
+                        </div>
+                                        </div>
+                    </div>
+                    <div class="mix-col">
+                        <div class="block">
+                            <span class="lbl">Instruments de la mélodie</span>
+                            <div id="insMix" class="ins-mix"></div>
+                            <p class="hint">Cliquez sur le nom d'un instrument pour éditer son son. M : couper, S : écouter seul.</p>
+                        </div>
+                    </div>
+                </div>
+                <h3 class="mix-sub">Pistes de batterie</h3>
+            </section>
+
+            <section id="arrPanel" class="panel view-panel" aria-labelledby="arrTitle">
+                <div class="bar"><div class="bar-left"><h2 id="arrTitle">Les 8 patterns</h2></div></div>
+                <div id="arrGrid" class="arr-grid"></div>
             </section>
 
             <div class="help">

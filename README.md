@@ -47,6 +47,25 @@ Ensuite l'appli s'ouvre comme une application et joue même sans réseau.
   séance est longue : écran allumé = batterie qui baisse plus vite. En mode économie d'énergie, iOS peut refuser de
   garder l'écran allumé.
 
+## Organisation de l'écran
+
+- **En-tête** : annuler / refaire, Projets, Exporter, plein écran ; le **tempo** (− / + ou saisie) et **Tap** (tapez en rythme, 4 fois ou plus) ; Jouer.
+  Sur grand écran, le premier bouton masque ou affiche la colonne de réglages.
+- **Trois vues** (onglets en haut) — le choix est gardé dans le navigateur :
+  - **Composer** : patterns et chanson (une seule barre), grilles de batterie et de mélodie. Les pistes de batterie n'y montrent que leur nom :
+    M, S et volume sont dans Mixer ; le petit bouton de boucle « 16→ » apparaît en mode « Régler les pas ».
+    Sur téléphone, chaque piste tient sur une ligne (nom court à gauche : GC, CC, Ch.f…).
+  - **Mixer** : volumes généraux (batterie, mélodie), instruments de la mélodie (niveau, M, S ; un clic sur le nom ouvre l'éditeur de son),
+    pistes de batterie (M, S, volume).
+  - **Arranger** : les 8 patterns en vignettes (batterie en haut, mélodie en bas, aux couleurs des instruments), avec *Éditer* (ou un clic sur la vignette),
+    *+ Chanson*, *Copier*, *Coller*, *Vider* ; au-dessus, la chanson et les réglages de ses étapes.
+- **Colonne de réglages**, en deux onglets : **Rythme** (style, subdivision, swing, humanisation) et **Options** (notes tenues, métronome, aides).
+  Sur téléphone, bandeau « Réglages : rythme et options » à déplier.
+- **Barres des grilles** : *Régler les pas* et *Générer* restent visibles ; les autres actions sont dans le menu **⋯**
+  (batterie : Accents, Au hasard, Vider ; mélodie : Boucle, ↓ / ↑ Degré, Au hasard, Vider ; patterns : Copier, Coller).
+- **Mélodie** : la ligne de résumé (fondamentale, gamme, style, instrument des cases) replie ou déplie les menus de gamme et la palette d'instruments.
+- **Explications** : repliées ; le petit **?** à côté d'un titre affiche celles du bloc. *Options ▸ Aides ▸ Afficher toutes les explications* les montre toutes.
+
 ## Gammes et modes
 
 Le menu « Gamme » reprend les 74 gammes et modes de Mode Machine, avec les mêmes noms, les mêmes groupes et la même écriture des notes
@@ -70,7 +89,7 @@ on peut donc mélanger (une ligne de basse, un accord d'orgue, une mélodie de f
 - 15 instruments, chacun avec **plusieurs sons au choix** (voir « Éditeur de son ») : Piano, Basse et Trompette (enregistrements
   d'instruments réels) ; Orgue, Guitare, Cordes, Basse synthé, Flûte, Clarinette, Marimba, Vibraphone, Carillon et Nappe
   (échantillons légers tirés de la banque TimGM6mb) ; Synthé et Chiptune (synthétiseur calculé dans le navigateur).
-- **Mélange** : dans la colonne de gauche, sous « Volumes », un curseur par instrument qui joue dans la mélodie (plus celui de la palette, pour le régler avant de poser des cases), à la couleur de l'instrument. De 0 à 150 % ; 100 = niveau d'origine. Le curseur « Mélodie » reste le niveau général de l'ensemble. Relâcher un curseur fait entendre l'instrument à son nouveau niveau ; les niveaux sont enregistrés avec le reste.
+- **Mélange** : dans la vue **Mixer**, sous « Instruments de la mélodie », un curseur par instrument qui joue dans la mélodie (plus celui de la palette, pour le régler avant de poser des cases), à la couleur de l'instrument. De 0 à 150 % ; 100 = niveau d'origine. Le curseur « Mélodie » reste le niveau général de l'ensemble. Relâcher un curseur fait entendre l'instrument à son nouveau niveau ; les niveaux sont enregistrés avec le reste.
   Chaque instrument a aussi ses boutons **M** (couper) et **S** (l'écouter seul), comme les pistes de batterie : plusieurs solos s'additionnent, la ligne d'un instrument coupé ou hors solo s'estompe, et le son déjà parti (une nappe tenue) s'arrête aussitôt. Le solo ne concerne que les instruments de la mélodie, pas la batterie. Un solo laissé sur un instrument qui n'a plus aucune note est ignoré. Coupures et solos sont enregistrés avec le reste.
 - Les anciennes sauvegardes sont reprises : leurs cases prennent l'instrument qui était alors choisi (elles forment la ligne principale).
 - « Au hasard », « Générer » et « Vider » remplacent toute la mélodie, couches comprises.
@@ -101,7 +120,7 @@ les autres instruments prennent leur nouveau son ; les anciens réglages d'envel
 ## Styles de batterie et mélodie « au hasard »
 
 15 styles : Rock, Punk, Disco, House, Funk, Boom bap, Trap, Drum & bass, Reggae, Bossa, Salsa (clave 3-2), Jazz,
-Shuffle blues, Afro 12/8 et Ballade 12/8 (les quatre derniers en triolets). Le style se choisit en haut de la colonne de gauche ; il règle la batterie, le tempo,
+Shuffle blues, Afro 12/8 et Ballade 12/8 (les quatre derniers en triolets). Le style se choisit en haut de la colonne de gauche (onglet Rythme) ; il règle la batterie, le tempo,
 le swing et la subdivision.
 
 Deux boutons par zone (batterie et mélodie) :
@@ -131,7 +150,7 @@ Les conditions comptent les tours de la boucle de chaque piste, depuis le début
 ## Accents, notes fantômes, humanisation
 
 - **Force d'un coup de batterie** : trois niveaux, *normal*, *accent* (anneau blanc) et *fantôme* (assombri, environ 40 % de la force).
-  Bouton **Accents** (barre de la batterie) : tant qu'il est allumé, chaque toucher fait passer le pas de éteint à normal, puis accent, puis fantôme, puis éteint ;
+  **Accents** (menu ⋯ de la batterie) : tant qu'il est allumé, chaque toucher fait passer le pas de éteint à normal, puis accent, puis fantôme, puis éteint ;
   en glissant, on applique la même force à plusieurs pas. **Alt + clic** sur un pas allumé fait passer de normal à accent, puis à fantôme, sans passer par le mode.
   Le panneau d'un pas (« Régler les pas », clic droit ou appui long) a aussi un choix *Fantôme / Normal / Accent*.
 - **Humanisation** (colonne de gauche) : *Placement* (écart aléatoire jusqu'à ±18 ms) et *Force* (jusqu'à ±30 %), pour un jeu moins mécanique. À 0, rien ne change.
@@ -143,16 +162,16 @@ Les conditions comptent les tours de la boucle de chaque piste, depuis le début
 
 - **Pas de la piste** (dans le réglage de boucle d'une piste, le petit bouton « 16→ ») : *Décaler* ◀ ▶ fait tourner les pas d'un cran dans la boucle de la piste (les réglages de chaque pas
   les suivent, pour la batterie comme pour la mélodie) ; *Vider la piste* l'efface.
-- **↑ Degré / ↓ Degré** (barre de la mélodie) : monte ou descend toute la mélodie, couches comprises, d'une ligne de la gamme. Si une note est déjà tout en haut (ou en bas) de la grille, rien ne bouge
+- **↑ Degré / ↓ Degré** (menu ⋯ de la mélodie) : monte ou descend toute la mélodie, couches comprises, d'une ligne de la gamme. Si une note est déjà tout en haut (ou en bas) de la grille, rien ne bouge
   et un message le dit. (Changer *Fondamentale* ou *Registre* transpose aussi, mais en gardant les mêmes degrés.)
-- **Métronome** (colonne de gauche) : *Clic pendant la lecture* (plus aigu sur le premier temps) et *Compte d'une mesure avant de jouer*. Ces deux réglages sont ceux de l'outil : gardés dans le navigateur,
+- **Métronome** (colonne de gauche, onglet Options) : *Clic pendant la lecture* (plus aigu sur le premier temps) et *Compte d'une mesure avant de jouer*. Ces deux réglages sont ceux de l'outil : gardés dans le navigateur,
   ils ne font pas partie des projets ni de l'historique, et le clic n'est pas dans les exports.
 
 ## Notes tenues et continuité de la boucle
 
-- **Même note, même instrument** (colonne de gauche) : quand un même degré est posé sur plusieurs cases voisines avec le même instrument, choisissez *Note tenue* (une seule note qui dure, par défaut)
+- **Même note, même instrument** (colonne de gauche, onglet Options) : quand un même degré est posé sur plusieurs cases voisines avec le même instrument, choisissez *Note tenue* (une seule note qui dure, par défaut)
   ou *Répétition* (la note est rejouée à chaque case). Les sens de lecture autres qu'avant / arrière répètent toujours. Le choix est enregistré avec le projet et vaut pour les exports.
-- En mode *Note tenue*, des cases voisines d'un même instrument (en lecture avant ou arrière) forment une seule note tenue. **Relier les notes d'une mesure à la suivante** (colonne de gauche, activé par défaut) : si une note
+- En mode *Note tenue*, des cases voisines d'un même instrument (en lecture avant ou arrière) forment une seule note tenue. **Relier les notes d'une mesure à la suivante** (onglet Options, activé par défaut) : si une note
   tenue va jusqu'à la dernière case et que la même note recommence à la première, elle est jouée d'une seule traite (la fin est prolongée sur le début, qui n'est pas rejoué) ; pas de trou ni de
   nouvelle attaque au retour de la boucle. Si toute la boucle est tenue, chaque tour reprend la note avec un léger recouvrement et une attaque courte. En mode Chanson, la même règle vaut
   d'une étape à la suivante, même si le pattern change (voir « Patterns et chanson »). Le réglage est enregistré avec le projet et vaut aussi pour les exports.
@@ -162,7 +181,7 @@ Les conditions comptent les tours de la boucle de chaque piste, depuis le début
 ## Replier la batterie et les réglages de la mélodie
 
 - Un clic sur le titre **Batterie** (petit chevron) replie toute la grille de batterie et ses boutons, pour laisser la place à la mélodie ; un autre clic la déplie.
-- Dans la mélodie, la ligne **Gamme et instrument des cases** replie les menus (fondamentale, gamme, registre, étendue) et la palette d'instruments.
+- Dans la mélodie, la ligne de résumé (fondamentale, gamme, style et **instrument des cases**) replie les menus (fondamentale, gamme, registre, étendue) et la palette d'instruments.
   Repliée, elle rappelle l'instrument choisi (sa couleur et son nom) : les cases posées prennent toujours celui-là.
 - Ces choix sont gardés dans le navigateur d'une visite à l'autre (hors projets et hors historique). La lecture, l'export et la batterie continuent de jouer normalement quand ils sont repliés.
 
@@ -183,7 +202,7 @@ la batterie s'affiche même si elle est repliée. Le suivi de la chanson marche 
 - **8 patterns (A à H)**, en haut de la page : chacun a sa propre batterie, sa mélodie, ses réglages de pas et de piste (boucles, sens, décalages). Le tempo, le swing, la subdivision,
   la gamme, les volumes et les sons des instruments sont communs. Un point sur la lettre signale un pattern qui contient quelque chose.
   Choisir un autre pattern pendant la lecture change tout de suite ce qu'on entend.
-- **Copier / Coller** : copie le pattern affiché et le colle par-dessus un autre (pour faire un B à partir de A, puis le varier).
+- **Copier / Coller** (menu ⋯ de la barre des patterns, ou les vignettes de la vue Arranger) : copie un pattern et le colle par-dessus un autre (pour faire un B à partir de A, puis le varier).
 - **Chanson** : un bouton qui enchaîne les patterns. Une étape = un pattern joué 1, 2, 4 ou 8 mesures ; on les ajoute (« + Ajouter » ajoute le pattern affiché), on les choisit pour changer
   leur pattern ou leur durée, les déplacer (← →) ou les retirer. La chanson reboucle à la fin ; une pastille verte marque le pattern et l'étape qui jouent.
   En mode Chanson, la lecture suit les étapes et le pattern affiché sert à les modifier ; à chaque nouvelle étape, les boucles de pistes (polymétrie) et les conditions A:B repartent du début.
@@ -221,9 +240,9 @@ Bouton **Exporter** (en haut à gauche). On choisit la durée : le nombre de mes
 - Une case = un pas. Clic (ou doigt) pour poser/retirer ; glisser le long d'une ligne pour peindre.
 - Mélodie : des cases voisines d'un même instrument sur une même ligne forment une seule note tenue.
 - Clic sur le nom d'une piste ou d'une note : on l'entend.
-- M = couper la piste, S = l'écouter seule. Barre d'espace = jouer/arrêter.
-- Réglages (style, tempo, tap tempo, subdivision, swing, volumes) : colonne de gauche ;
-  sur téléphone, bandeau « Réglages » à déplier.
+- M = couper la piste, S = l'écouter seule (vue Mixer). Barre d'espace = jouer/arrêter.
+- Tempo et Tap : en-tête. Style, subdivision, swing, humanisation : colonne de gauche (onglet Rythme). Volumes : vue Mixer.
+  Sur téléphone, bandeau « Réglages » à déplier.
 - Tout est enregistré automatiquement dans le navigateur (le motif reste au prochain lancement).
 
 ## Annuler / refaire, projets, export / import

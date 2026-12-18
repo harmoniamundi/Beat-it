@@ -23,6 +23,9 @@ const DRUMS = [
     { id: 'clave', drum: 'clave', name: 'Claves',         fam: 'skin'  }
 ];
 
+// Noms courts des pistes : sur téléphone, en vue Composer, le nom tient à gauche des cases (une ligne par piste)
+const DRUM_SHORT = { kick: 'GC', snare: 'CC', rim: 'Rim', hat: 'Ch.f', ohat: 'Ch.o', ride: 'Ride', bell: 'Clo', tom: 'Tom', clave: 'Clav' };
+
 // Pistes : les 9 de la batterie + la mélodie (une seule piste, toutes ses notes ensemble)
 const MEL = 'mel';
 const LANES = DRUMS.map(d => d.id).concat(MEL);
@@ -642,7 +645,7 @@ function buildDrums() {
         nameBtn.type = 'button';
         nameBtn.setAttribute('aria-label', 'Écouter : ' + dr.name);
         const led = el('i', 'led');
-        nameBtn.append(led, el('span', null, dr.name));
+        nameBtn.append(led, el('span', 'nm-full', dr.name), el('span', 'nm-short', DRUM_SHORT[dr.id] || dr.name));
 
         const m = el('button', 'ms m', 'M');
         m.type = 'button';
@@ -1998,6 +2001,7 @@ function commitHistory() {
     updateHistUI();
     refreshPatHas();
     refreshSongTies();
+    if (view === 'arrange') renderArr();
 }
 function save() {
     clearTimeout(saveT);
@@ -2143,6 +2147,7 @@ function renderPatterns() {
     $('patPaste').disabled = !patClip;
     $('songToggle').setAttribute('aria-pressed', state.songOn ? 'true' : 'false');
     $('songBox').hidden = !state.songOn;
+    songListEl.hidden = !state.songOn;
     renderFollow();
     renderSong();
 }
@@ -2250,19 +2255,17 @@ function onPatClick(e) {
 patBtnsEl.addEventListener('click', onPatClick);
 $('fsPats').addEventListener('click', onPatClick);
 $('songFollow').addEventListener('click', () => setFollow(!followOn));
-$('patCopy').addEventListener('click', () => {
-    patClip = JSON.stringify(state.pats[state.cur]);
+function copyPattern(k) {
+    patClip = JSON.stringify(state.pats[k]);
     $('patPaste').disabled = false;
-    const b = $('patCopy'), t = b.textContent;
-    b.textContent = 'Copié ' + PAT_NAMES[state.cur];
-    setTimeout(() => { b.textContent = t; }, 1200);
-});
-$('patPaste').addEventListener('click', () => {
+    if (view === 'arrange') renderArr();
+}
+function pastePattern(k) {
     if (!patClip) return;
     const np = freshPattern();
     parsePattern(JSON.parse(patClip), np);
     flushSave();
-    state.pats[state.cur] = np;
+    state.pats[k] = np;
     state.preset = '';
     SeqAudio.want(np.mel.flat(2).filter(Boolean));
     if (sel) closeInspector();
@@ -2270,7 +2273,23 @@ $('patPaste').addEventListener('click', () => {
     buildAll();
     renderAll();
     save();
+}
+function clearPattern(k) {
+    if (!patHas(k) || !window.confirm('Vider le pattern ' + PAT_NAMES[k] + ' (batterie, mélodie et réglages de pas) ?')) return;
+    flushSave();
+    state.pats[k] = freshPattern();
+    if (sel) closeInspector();
+    buildAll();
+    renderAll();
+    save();
+}
+$('patCopy').addEventListener('click', () => {
+    copyPattern(state.cur);
+    const b = $('patCopy'), t = b.textContent;
+    b.textContent = 'Copié : ' + PAT_NAMES[state.cur];
+    setTimeout(() => { b.textContent = t; }, 1200);
 });
+$('patPaste').addEventListener('click', () => pastePattern(state.cur));
 $('songToggle').addEventListener('click', () => {
     state.songOn = !state.songOn;
     if (state.songOn && !state.song.length) {      // première fois : les patterns non vides, dans l'ordre
@@ -2321,6 +2340,196 @@ $('songEdit').addEventListener('click', e => {
     save();
 });
 
+/* ---------- Vues : Composer · Mixer · Arranger ---------- */
+// Composer : patterns + chanson (une barre), batterie, mélodie. Mixer : volumes généraux, instruments de la mélodie (niveau, M, S,
+// éditeur de son), pistes de batterie (niveau, M, S). Arranger : les 8 patterns en vignettes, la chanson et les réglages de ses étapes.
+// Réglage de l'outil (pas du morceau) : gardé dans le navigateur.
+const VIEW_KEY = 'sequenceur-vue-v1';
+let view = 'compose';
+function setView(v, remember) {
+    v = ['compose', 'mix', 'arrange'].indexOf(v) !== -1 ? v : 'compose';
+    if (sel && v !== 'compose') closeInspector();
+    if (v !== 'compose') { setEditing(false); setAccMode(false); }
+    view = v;
+    document.body.dataset.view = v;
+    $('viewTabs').querySelectorAll('[data-view]').forEach(b => {
+        const on = b.dataset.view === v;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (v === 'arrange') renderArr();
+    if (remember) { try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* ignoré */ } }
+    mainEl.scrollTop = 0;
+}
+$('viewTabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view, true); });
+
+// Vignettes de la vue Arranger : un aperçu de chaque pattern (batterie en haut, mélodie en bas, aux couleurs des instruments)
+const arrGridEl = $('arrGrid');
+function drawThumb(cv, k) {
+    const p = state.pats[k], N = state.div, nR = rowsInfo.length;
+    const W = cv.width = 192, H = cv.height = 96, cw = W / N;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#1c1c1e'; ctx.fillRect(0, 0, W, H);
+    const dH = 40, mTop = dH + 6, rh = (H - mTop) / nR, dh = dH / DRUMS.length;
+    for (let i = 0; i < N; i += N / 4) { ctx.fillStyle = '#2a2a2d'; ctx.fillRect(i * cw, 0, cw * N / 4 - 1, H); }
+    const famCol = { body: '#3b82f6', metal: '#a855f7', skin: '#10b981' };
+    DRUMS.forEach((dr, ti) => {
+        for (let i = 0; i < N; i++) {
+            const v = p.pat[dr.id][i];
+            if (!v) continue;
+            ctx.globalAlpha = v === 3 ? 0.45 : 1;
+            ctx.fillStyle = famCol[dr.fam];
+            ctx.fillRect(i * cw + 1, ti * dh + 0.5, cw - 2, Math.max(1, dh - 1));
+        }
+    });
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#3a3a3c'; ctx.fillRect(0, dH + 2, W, 1);
+    for (let r = 0; r < nR; r++) {
+        for (let i = 0; i < N; i++) {
+            const ins = p.mel.map(g => g[r][i]).find(Boolean);
+            if (!ins) continue;
+            ctx.fillStyle = (SeqAudio.TIMBRES[ins] || {}).color || '#fff';
+            ctx.fillRect(i * cw + 0.5, H - (r + 1) * rh, cw - 1, Math.max(1, rh - 0.5));
+        }
+    }
+}
+function renderArr() {
+    if (!arrGridEl.children.length) {
+        for (let k = 0; k < NPAT; k++) {
+            const card = el('div', 'arr-card');
+            card.dataset.p = k;
+            const head = el('div', 'arr-head');
+            head.append(el('strong', 'arr-name', PAT_NAMES[k]), el('span', 'arr-info hint'));
+            const cv = el('canvas', 'arr-thumb');
+            cv.setAttribute('role', 'img');
+            const acts = el('div', 'arr-acts');
+            [['edit', 'Éditer', 'Afficher ce pattern dans la vue Composer'], ['add', '+ Chanson', 'Ajouter ce pattern à la fin de la chanson'],
+             ['copy', 'Copier', 'Copier ce pattern'], ['paste', 'Coller', 'Coller par-dessus ce pattern'], ['clear', 'Vider', 'Vider ce pattern']].forEach(([a, t, ti]) => {
+                const b = el('button', 'btn-sm', t);
+                b.type = 'button'; b.dataset.a = a; b.title = ti;
+                acts.append(b);
+            });
+            card.append(head, cv, acts);
+            arrGridEl.append(card);
+        }
+    }
+    arrGridEl.querySelectorAll('.arr-card').forEach(card => {
+        const k = +card.dataset.p, has = patHas(k), uses = state.song.filter(e => e.p === k).length;
+        card.classList.toggle('on', k === state.cur);
+        card.classList.toggle('empty', !has);
+        card.querySelector('.arr-info').textContent = !has ? 'vide' : (state.songOn && uses ? uses + ' fois dans la chanson' : '');
+        card.querySelector('canvas').setAttribute('aria-label', 'Aperçu du pattern ' + PAT_NAMES[k] + (has ? '' : ' (vide)'));
+        card.querySelector('[data-a="paste"]').disabled = !patClip;
+        card.querySelector('[data-a="clear"]').disabled = !has;
+        drawThumb(card.querySelector('canvas'), k);
+    });
+}
+arrGridEl.addEventListener('click', e => {
+    const card = e.target.closest('.arr-card');
+    if (!card) return;
+    const k = +card.dataset.p, b = e.target.closest('button[data-a]');
+    const a = b ? b.dataset.a : (e.target.closest('canvas') ? 'edit' : '');
+    if (a === 'edit') { setPattern(k); setView('compose', true); }
+    else if (a === 'add') {
+        if (state.song.length >= SONG_MAX) return;
+        if (!state.songOn) { state.songOn = true; }
+        state.song.push({ p: k, r: 1 });
+        songSel = -1;
+        renderPatterns();
+        syncRows(true);
+        save();
+        renderArr();
+    }
+    else if (a === 'copy') { copyPattern(k); b.textContent = 'Copié'; setTimeout(() => { b.textContent = 'Copier'; }, 1000); }
+    else if (a === 'paste') pastePattern(k);
+    else if (a === 'clear') clearPattern(k);
+});
+
+// Colonne de réglages : onglets Rythme / Options ; sur grand écran, on peut la masquer (bouton de l'en-tête)
+(function () {
+    const KEY = 'sequenceur-colonne-v1';
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { st = {}; }
+    const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignoré */ } };
+    function tab(t) {
+        t = t === 'options' ? 'options' : 'rythme';
+        st.tab = t;
+        $('asideTabs').querySelectorAll('[data-tab]').forEach(b => {
+            const on = b.dataset.tab === t;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('#asideBody .tab-pane').forEach(p => { p.hidden = p.dataset.pane !== t; });
+    }
+    function shut(closed) {
+        st.closed = !!closed;
+        document.body.classList.toggle('aside-closed', st.closed);
+        const b = $('asideBtn'), label = st.closed ? 'Afficher la colonne de réglages' : 'Masquer la colonne de réglages';
+        b.setAttribute('aria-expanded', st.closed ? 'false' : 'true');
+        b.title = label; b.setAttribute('aria-label', label);
+        requestAnimationFrame(() => fitSoon());      // (plein écran : la largeur change)
+    }
+    tab(st.tab);
+    shut(st.closed);
+    $('asideTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab(b.dataset.tab); keep(); } });
+    $('asideBtn').addEventListener('click', () => { shut(!st.closed); keep(); });
+})();
+
+// Menus « ⋯ » : les actions moins fréquentes. Un clic sur une action referme le menu (sauf ↑ / ↓ Degré, qu'on enchaîne).
+function closeMenus(except) {
+    document.querySelectorAll('.more-menu').forEach(m => {
+        if (m === except) return;
+        m.hidden = true;
+        m.parentElement.querySelector('.more-btn').setAttribute('aria-expanded', 'false');
+    });
+}
+document.addEventListener('click', e => {
+    const btn = e.target.closest('.more-btn');
+    if (btn) {
+        const menu = btn.parentElement.querySelector('.more-menu');
+        closeMenus(menu);
+        menu.hidden = !menu.hidden;
+        btn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
+        return;
+    }
+    const item = e.target.closest('.more-menu button');
+    if (item && !item.hasAttribute('data-keep')) { closeMenus(); return; }
+    if (!e.target.closest('.more-menu')) closeMenus();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); }, true);
+
+// Aides : les explications sont repliées ; un petit « ? » à côté du titre de chaque bloc les montre.
+// « Afficher toutes les explications » (Options) les montre toutes. Les messages d'état (avec un id) ne sont pas concernés.
+(function () {
+    const KEY = 'sequenceur-aides-v1';
+    document.querySelectorAll('p.hint:not([id])').forEach(h => {
+        h.classList.add('tip');
+        const box = h.closest('.block, .fx, .ins-bar, .song-box, .panel') || h.parentElement;
+        if (box.dataset.tipBox) return;             // un seul « ? » par bloc : il montre toutes ses explications
+        box.dataset.tipBox = '1';
+        let title = box.querySelector('.lbl, .ins-title, h2');
+        if (box.classList.contains('song-box')) title = $('patTitle');
+        const q = el('button', 'qbtn', '?');
+        q.type = 'button';
+        q.title = 'Explications';
+        q.setAttribute('aria-label', 'Afficher les explications');
+        q.setAttribute('aria-expanded', 'false');
+        q.addEventListener('click', ev => {
+            ev.preventDefault(); ev.stopPropagation();
+            const open = !box.classList.contains('tips-open');
+            box.classList.toggle('tips-open', open);
+            q.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        if (title) title.append(q); else h.before(q);
+    });
+    const cb = $('hintsAll');
+    let on = false;
+    try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* ignoré */ }
+    function set(v) { cb.checked = v; document.body.classList.toggle('hints-on', v); }
+    set(on);
+    cb.addEventListener('change', () => { set(cb.checked); try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) { /* ignoré */ } });
+})();
+
 /* ---------- Faux plein écran ---------- */
 // 'all' : les deux grilles · 'drum' : la batterie seule · 'mel' : la mélodie seule · '' : affichage normal.
 // Rien d'autre que les grilles (et une barre fine : choix des grilles, patterns, lecture, sortie) ; la hauteur des cases
@@ -2358,6 +2567,7 @@ const fitSoon = () => { if (fsMode && !fsRaf) fsRaf = requestAnimationFrame(fitF
 function setFs(mode) {
     mode = ['all', 'drum', 'mel'].indexOf(mode) !== -1 ? mode : '';
     if (sel) closeInspector();
+    if (mode && view !== 'compose') setView('compose');
     fsMode = mode;
     if (mode) document.body.dataset.fs = mode; else delete document.body.dataset.fs;
     $('fsBar').hidden = !mode;
@@ -2373,6 +2583,7 @@ new MutationObserver(fitSoon).observe(melRowsEl, { childList: true });     // li
 new MutationObserver(fitSoon).observe(drumRowsEl, { childList: true });
 
 /* ---------- Démarrage ---------- */
+try { setView(localStorage.getItem(VIEW_KEY) || 'compose'); } catch (e) { setView('compose'); }
 load();
 syncAll();
 commitHistory();
