@@ -2102,7 +2102,7 @@ $('redo').addEventListener('click', () => stepHistory(1));
 
 /* ---------- Patterns et chanson ---------- */
 const patBtnsEl = $('patBtns'), songListEl = $('songList');
-let patClip = null, songSel = -1, lastPlay = '';
+let patClip = null, songSel = -1, lastPlay = '', songEditOpen = false;     // songEditOpen : réglages de l'étape dépliés (repliés par défaut)
 const allPatBtns = () => document.querySelectorAll('#patBtns .pat-btn, #fsPats .pat-btn');
 const patHas = k => {
     const p = state.pats[k];
@@ -2161,9 +2161,16 @@ function renderSong() {
     add.type = 'button'; add.id = 'songAdd'; add.disabled = state.song.length >= SONG_MAX;
     add.title = 'Ajoute le pattern affiché à la fin de la chanson';
     songListEl.append(add);
-    $('songEmpty').hidden = state.song.length > 0;
     const e = state.song[songSel];
-    $('songEdit').hidden = !e;
+    if (e) {          // étape choisie : petit bouton pour déplier ses réglages (pattern, mesures, déplacer, retirer)
+        const ed = el('button', 'song-chip edit', songEditOpen ? 'Fermer les réglages' : '✎ Régler l\'étape ' + (songSel + 1));
+        ed.type = 'button'; ed.id = 'songEditToggle';
+        ed.setAttribute('aria-expanded', songEditOpen ? 'true' : 'false');
+        ed.setAttribute('aria-controls', 'songEdit');
+        songListEl.append(ed);
+    }
+    $('songEmpty').hidden = state.song.length > 0;
+    $('songEdit').hidden = !e || !songEditOpen;
     if (e) { setSeg($('songPat'), e.p); setSeg($('songRep'), e.r); }
     $('songLeft').disabled = songSel <= 0;
     $('songRight').disabled = songSel < 0 || songSel >= state.song.length - 1;
@@ -2278,6 +2285,7 @@ $('songToggle').addEventListener('click', () => {
 songListEl.addEventListener('click', e => {
     const c = e.target.closest('.song-chip');
     if (!c) return;
+    if (c.id === 'songEditToggle') { songEditOpen = !songEditOpen; renderSong(); return; }
     if (c.id === 'songAdd') {
         if (state.song.length >= SONG_MAX) return;
         state.song.push({ p: state.cur, r: 1 });
