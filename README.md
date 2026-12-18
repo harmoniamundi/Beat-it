@@ -119,7 +119,7 @@ Par défaut : Espace jouer / arrêter · ⌥↑ / ⌥↓ tempo ± 5 · T tap tem
 ← / → pattern précédent / suivant · ⌥C / ⌥V copier / coller le pattern · E régler les pas · A accents · G générer la batterie · ⇧G générer la mélodie ·
 ⌥⇧↑ / ⌥⇧↓ mélodie d'un degré · I instrument des cases suivant · ⌥1 / ⌥2 vues Composer / Arranger · ⇧F plein écran · D replier la batterie ·
 ⇧D replier la gamme et les instruments · ⌘B colonne de réglages · X onglet Mixage · ⌘S sauvegarder · ⇧⌘S sauvegarder sous… · ⌘O Sauvegardes ·
-⌥N nouveau projet · ⌘E exporter · ⌘I importer · ⇧T titre du morceau · ⌥3 Arranger : Liste / Table de jeu · O ouvrir la porte · P mode performance · 0 tout voir ·
+⌥N nouveau projet · ⌘E exporter · ⌘I importer · ⇧T titre du morceau · ⌥3 Arranger : Liste / Table de jeu · O ouvrir la porte · P plein écran de la Table · 0 tout voir ·
 R enregistrer la prise. Fixes : ⌘Z annuler, ⇧⌘Z rétablir, Échap fermer ; dans la Table de jeu : Suppr, ⌘D, ⌘C / ⌘V, flèches.
 
 ## Gammes et modes
@@ -247,6 +247,7 @@ Trois « pleins écrans » qui ne montrent que les grilles, avec des cases agran
 - bouton **⛶ dans l'en-tête** (à droite d'« Exporter ») : les grilles de batterie et de mélodie ;
 - bouton **⛶ à côté de « Batterie »** : la batterie seule ;
 - bouton **⛶ à côté de « Mélodie »** : la mélodie seule.
+- en vue Arranger, mode **Table de jeu** : le bouton ⛶ à côté de « Table de jeu », comme celui de l'en-tête, met la Table en plein écran (voir plus bas).
 
 Une barre fine en haut permet de passer d'un mode à l'autre (Les deux / Batterie / Mélodie), de changer de pattern (A à H, avec la pastille
 du pattern qui joue), de jouer / arrêter et de sortir (✕ ou Échap). Tout le reste (en-tête, colonne de gauche, patterns, réglages de la mélodie) est masqué ;
@@ -314,7 +315,8 @@ La première fois, la Liste est posée sur la table en une chaîne.
 - **Ponts avec la Liste** : « Poser la liste » pose les étapes de la Liste en chaîne ; « Vers la liste » met dans la Liste le chemin principal (sans hasard :
   la plus grosse chance, la 1re sortie « au choix », portes ouvertes) ; **● Prise** enregistre le parcours réellement joué (hasards, clics, sauts)
   et le met dans la Liste à l'arrêt (⌘Z pour annuler). L'export d'une Table de jeu suit le chemin principal ; pour exporter un parcours joué, enregistrez la prise.
-- **Performance** (touche P) : la table en plein écran, gros blocs, boutons Jouer et Ouvrir la porte ; Échap pour sortir.
+- **Plein écran** : le bouton ⛶ à côté de « Table de jeu », le bouton plein écran de l'en-tête (⇧F) quand la Table est affichée, ou la touche P.
+  Seule la table reste, avec la palette, l'aimant, le zoom, la prise, Jouer et « Ouvrir » (la porte) ; gros blocs, faciles à toucher. ✕ ou Échap pour sortir.
 
 ## Exporter (audio et MIDI)
 

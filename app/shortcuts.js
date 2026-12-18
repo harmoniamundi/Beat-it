@@ -54,7 +54,7 @@ const KB_ACTIONS = [
     { id: 'tabMix',    scope: 'app', group: 'Affichage', label: 'Colonne : onglet Mixage', def: 'x' },
     { id: 'tabOptions', scope: 'app', group: 'Affichage', label: 'Colonne : onglet Options', def: '' },
     { id: 'tableGate', scope: 'app', group: 'Table de jeu', label: 'Ouvrir la porte qui joue', def: 'o' },
-    { id: 'tablePerf', scope: 'app', group: 'Table de jeu', label: 'Mode performance (plein écran)', def: 'p' },
+    { id: 'tablePerf', scope: 'app', group: 'Table de jeu', label: 'Plein écran de la Table de jeu', def: 'p' },
     { id: 'tableFit',  scope: 'app', group: 'Table de jeu', label: 'Tout voir', def: '0' },
     { id: 'tableTake', scope: 'app', group: 'Table de jeu', label: 'Enregistrer la prise', def: 'r' },
     { id: 'save',      scope: 'app', group: 'Projet', label: 'Sauvegarder le projet', def: 'Mod+s' },

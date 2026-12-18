@@ -1315,7 +1315,7 @@ body[data-view="arrange"][data-arr="table"] #songFollow { display: none !importa
 /* Mode performance : la table en plein écran, blocs plus gros */
 body.tb-perf #tablePanel { display: flex !important; flex-direction: column; position: fixed; inset: 0; z-index: 70; background: var(--c-body); padding: 0.6rem; }
 body.tb-perf .tb-wrap { flex: 1 1 auto; height: auto; }
-body.tb-perf .tb-help, body.tb-perf #tbFromList, body.tb-perf #tbToList, body.tb-perf #tbLasso { display: none; }
+body.tb-perf .tb-help, body.tb-perf #tbFromList, body.tb-perf #tbToList, body.tb-perf #tbLasso, body.tb-perf #tbPerf { display: none; }
 body.tb-perf .tb-perf-only { display: inline-flex; align-items: center; justify-content: center; }
 body.tb-perf #tbPerfPlay { width: 2.6rem; height: 2.2rem; border-radius: 0.6rem; font-size: 1rem; }
 body.tb-perf .tb-port { width: 22px; height: 22px; margin-top: -11px; right: -12px; }
@@ -1348,3 +1348,5 @@ body.tb-perf .tb-port { width: 22px; height: 22px; margin-top: -11px; right: -12
 .np-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .np-go { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; }
 .np-go:hover { background: #1d4ed8; }
+
+.tb-fs[aria-pressed="true"] { color: #fff; background: var(--c-btn-hover); }

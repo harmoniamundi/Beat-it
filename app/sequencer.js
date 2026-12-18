@@ -2599,6 +2599,7 @@ function setView(v, remember) {
         b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     if (v === 'arrange') { renderArr(); SeqTable.show(); }
+    if (typeof renderFsAllTip === 'function') renderFsAllTip();
     if (v !== 'arrange' && SeqTable.isPerf()) SeqTable.togglePerf();
     if (remember) { try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* ignoré */ } }
     mainEl.scrollTop = 0;
@@ -2610,6 +2611,7 @@ $('viewTabs').addEventListener('click', e => { const b = e.target.closest('[data
 function renderArrMode() {
     const m = state.songSrc;
     document.body.dataset.arr = m;
+    if (typeof renderFsAllTip === 'function') renderFsAllTip();
     $('arrModes').querySelectorAll('[data-arr]').forEach(b => {
         const on = b.dataset.arr === m;
         b.classList.toggle('on', on);
@@ -2864,7 +2866,9 @@ function cycleInstrument(d) {
     const keys = Object.keys(SeqAudio.TIMBRES), i = keys.indexOf(state.timbre);
     setInstrument(keys[(i + d + keys.length) % keys.length]);
 }
-const fsToggle = m => setFs(fsMode === m ? '' : m);
+// En vue Arranger, mode Table de jeu, le plein écran général (bouton de l'en-tête, ⇧F) est celui de la Table
+const tableView = () => view === 'arrange' && state.songSrc === 'table';
+const fsToggle = m => { if (m === 'all' && tableView()) { SeqTable.togglePerf(); return; } setFs(fsMode === m ? '' : m); };
 function runShortcut(id) {
     const click = x => { const b = $(x); if (b && !b.disabled) b.click(); };
     const pm = /^pat(\d)$/.exec(id);
@@ -2954,7 +2958,7 @@ const KB_TITLES = {
     '#play': 'play', '#fsPlay': 'play', '#bpmUp': 'tempoUp', '#bpmDown': 'tempoDown', '#tap': 'tap', '#songToggle': 'song', '#songFollow': 'follow',
     '#patCopy': 'patCopy', '#patPaste': 'patPaste', '#editDrums': 'editSteps', '#editMel': 'editSteps', '#accMode': 'accents',
     '#drumGen': 'drumGen', '#melGen': 'melGen', '#drumRand': 'drumRand', '#melRand': 'melRand', '#melUp': 'melUp', '#melDown': 'melDown',
-    '#fsAllBtn': 'fsAll', '.fs-open[data-fs="drum"]': 'fsDrum', '.fs-open[data-fs="mel"]': 'fsMel', '#drumFold': 'foldDrums', '#melSetFold': 'foldMel',
+    '.fs-open[data-fs="drum"]': 'fsDrum', '.fs-open[data-fs="mel"]': 'fsMel', '#drumFold': 'foldDrums', '#melSetFold': 'foldMel',
     '#asideBtn': 'aside', '#savedBtn': 'saved', '#expBtn': 'export', '#importBtn': 'import', '#songTitle': 'title',
     '#newBtn': 'newProject',
     '#viewTabs [data-view="compose"]': 'viewCompose', '#viewTabs [data-view="arrange"]': 'viewArrange',
@@ -2982,6 +2986,7 @@ function applyShortcutTitles() {
         b.title = 'Pattern ' + PAT_NAMES[+b.dataset.p] + (c ? ' (' + Shortcuts.kbLabel(c) + ')' : '');
     });
     Projects.refreshSaveButton();
+    renderFsAllTip();                     // (son texte dépend de la vue : grilles ou Table de jeu)
 }
 function closeShortcutsPanel() {
     const m = kbModal;
@@ -3341,7 +3346,14 @@ function setFs(mode) {
     fitFs();
     if (mode) { mainEl.scrollTop = 0; $('fsExit').focus({ preventScroll: true }); }
 }
-document.querySelectorAll('[data-fs]').forEach(b => { if (b.tagName === 'BUTTON') b.addEventListener('click', () => setFs(b.dataset.fs)); });
+document.querySelectorAll('[data-fs]').forEach(b => { if (b.tagName === 'BUTTON') b.addEventListener('click', () => { if (b.id === 'fsAllBtn' && tableView()) SeqTable.togglePerf(); else setFs(b.dataset.fs); }); });
+// Bouton plein écran de l'en-tête : son infobulle dit ce qu'il agrandit
+function renderFsAllTip() {
+    const b = $('fsAllBtn'), t = tableView() ? 'Plein écran : la Table de jeu seule' : 'Plein écran : grilles de batterie et de mélodie';
+    const kb = Shortcuts.kbBinding('fsAll');
+    const tip = t + (kb ? ' (' + Shortcuts.kbLabel(kb) + ')' : '');
+    if (b.title !== tip) { b.title = tip; b.setAttribute('aria-label', t); }
+}
 $('fsExit').addEventListener('click', () => setFs(''));
 $('fsPlay').addEventListener('click', () => toggle());
 window.addEventListener('resize', fitSoon);
@@ -3356,6 +3368,7 @@ syncAll();
 commitHistory();
 Projects.init(projectDeps);
 applyShortcutTitles();
+renderFsAllTip();
 updatePlayUI();
 setEditing(false);
 })();

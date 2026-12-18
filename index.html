@@ -470,6 +470,7 @@
                 <div class="tb-bar">
                     <div class="tb-row">
                         <h2 id="tbTitle" class="tb-title">Table de jeu</h2>
+                        <button type="button" id="tbPerf" class="btn-ico btn-ico-sm fs-open tb-fs" aria-pressed="false" title="Plein écran : la Table de jeu seule (gros blocs, pour jouer)" aria-label="Plein écran : la Table de jeu seule"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6"/><path d="M10 2.5h3.5V6"/><path d="M13.5 10v3.5H10"/><path d="M6 13.5H2.5V10"/></svg></button>
                         <div id="tbPalette" class="tb-palette" role="group" aria-label="Patterns à poser : glisser sur la table, ou cliquer"></div>
                         <span class="tb-sep" aria-hidden="true"></span>
                         <div id="tbSpecials" class="tb-palette" role="group" aria-label="Blocs spéciaux">
@@ -500,10 +501,9 @@
                         <button type="button" id="tbFromList" class="btn-sm" title="Pose les étapes de la Liste sur la table, en une chaîne">Poser la liste</button>
                         <button type="button" id="tbToList" class="btn-sm" title="Le chemin principal (sans hasard) devient la Liste, pour l'exporter ou le retoucher">Vers la liste</button>
                         <button type="button" id="tbTake" class="btn-sm btn-toggle tb-take" aria-pressed="false" title="Enregistre le parcours réellement joué (hasards, clics, embranchements) ; à l'arrêt, il devient la Liste">● Prise</button>
-                        <button type="button" id="tbPerf" class="btn-sm btn-toggle" aria-pressed="false" title="Mode performance : la table en plein écran">Performance</button>
                         <button type="button" id="tbPerfGate" class="btn-sm tb-perf-only" title="Ouvrir la porte qui joue">‖ Ouvrir</button>
                         <button type="button" id="tbPerfPlay" class="btn-play tb-perf-only" aria-label="Jouer">▶</button>
-                        <button type="button" id="tbPerfExit" class="btn-ico tb-perf-only" title="Quitter le mode performance (Échap)" aria-label="Quitter le mode performance">✕</button>
+                        <button type="button" id="tbPerfExit" class="btn-ico tb-perf-only" title="Quitter le plein écran (Échap)" aria-label="Quitter le plein écran">✕</button>
                     </div>
                 </div>
                 <div id="tbWrap" class="tb-wrap" tabindex="0" aria-label="Table de jeu : blocs et flèches">
