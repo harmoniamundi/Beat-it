@@ -235,13 +235,84 @@ const Projects = (() => {
         renderList();
         refreshSaveButton();
     }
+    // Nouveau projet : une petite fenêtre claire. On choisit ce qu'on garde (les sons, volumes, tempo, gamme et style, ou rien),
+    // on peut nommer le projet tout de suite, et sauvegarder d'abord le projet en cours s'il a des changements non enregistrés.
+    let npEl = null;
+    const npUnsaved = () => !deps.isEmpty() && !isClean();
+    function renderNewWarn() {
+        if (!npEl) return;
+        const warn = npEl.querySelector('.np-warn'), un = npUnsaved();
+        warn.hidden = !un;
+        if (un) warn.querySelector('.np-warn-txt').textContent = (loadedName ? `« ${loadedName} »` : 'Le projet en cours (sans titre)') +
+            ' a des changements non enregistrés. Ils restent récupérables avec ⌘Z, mais pas après avoir fermé l\'appli.';
+    }
+    function closeNew() {
+        if (!npEl) return;
+        npEl.remove();
+        npEl = null;
+        const b = $('newBtn');
+        if (b) { b.setAttribute('aria-expanded', 'false'); b.focus({ preventScroll: true }); }
+    }
     function newProject() {
-        if (!isClean() && loadedName && !confirm('Le projet en cours a des modifications non enregistrées. Commencer un nouveau projet quand même ?\n(« Annuler » / ⌘Z permet aussi de revenir en arrière.)')) return;
-        if (!deps.blank()) return;
-        setLoaded('');
+        if (npEl) { closeNew(); return; }
+        close();
+        npEl = document.createElement('div');
+        npEl.className = 'kb-modal np-modal';
+        npEl.innerHTML = `
+            <div class="kb-card np-card" role="dialog" aria-modal="true" aria-labelledby="npTitle">
+                <h2 id="npTitle">Nouveau projet</h2>
+                <div class="np-warn" hidden>
+                    <p class="np-warn-txt"></p>
+                    <button type="button" class="btn-sm np-save" data-np="save">Sauvegarder d'abord</button>
+                </div>
+                <label class="np-field"><span>Nom <small>(facultatif, modifiable ensuite)</small></span>
+                    <input type="text" id="npName" maxlength="${TITLE_MAX}" placeholder="Sans titre" autocomplete="off" spellcheck="false"></label>
+                <fieldset class="np-opts">
+                    <legend>Partir de</legend>
+                    <label class="np-opt"><input type="radio" name="npKeep" value="keep" checked>
+                        <span><b>Grilles vides, mêmes sons</b><small>Patterns, chanson et Table de jeu vides. Les sons des instruments, les volumes, le tempo, la gamme et le style sont gardés.</small></span></label>
+                    <label class="np-opt"><input type="radio" name="npKeep" value="fresh">
+                        <span><b>Tout par défaut</b><small>Comme à la première ouverture de l'appli : sons, volumes, tempo et réglages d'origine.</small></span></label>
+                </fieldset>
+                <p class="kb-p np-note">Le projet n'est sauvegardé que quand vous cliquez sur la disquette, à côté du titre (ou ⌘S).</p>
+                <div class="np-acts">
+                    <button type="button" class="btn-sm" data-np="cancel">Annuler</button>
+                    <button type="button" class="btn-sm np-go" data-np="go">Créer le projet</button>
+                </div>
+            </div>`;
+        document.body.append(npEl);
+        const b = $('newBtn');
+        if (b) b.setAttribute('aria-expanded', 'true');
+        renderNewWarn();
+        npEl.addEventListener('click', e => {
+            if (e.target === npEl) { closeNew(); return; }
+            const t = e.target.closest('[data-np]');
+            if (!t) return;
+            if (t.dataset.np === 'cancel') closeNew();
+            else if (t.dataset.np === 'save') { if (loadedName) saveCurrent(); else saveAs(); renderNewWarn(); }
+            else if (t.dataset.np === 'go') createNew();
+        });
+        npEl.addEventListener('keydown', e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeNew(); }
+            else if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); e.stopPropagation(); createNew(); }
+            else if (e.key === 'Tab') {                         // le focus reste dans la fenêtre
+                const f = Array.from(npEl.querySelectorAll('button:not([hidden]), input')).filter(x => x.offsetParent);
+                const i = f.indexOf(document.activeElement);
+                if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+                else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+            }
+            e.stopPropagation();                                 // pas de raccourcis de l'appli pendant la saisie
+        });
+        requestAnimationFrame(() => { const i = $('npName'); if (i) i.focus(); });
+    }
+    function createNew() {
+        if (!npEl) return;
+        const keep = npEl.querySelector('input[name="npKeep"]:checked').value === 'keep';
+        const name = ($('npName').value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, TITLE_MAX);
+        if (!(keep ? deps.blank() : deps.fresh())) return;
+        closeNew();
+        setLoaded(name);
         renderList();
-        const inp = $('songTitle');
-        if (inp && window.innerWidth > 640) inp.focus();
     }
 
     /* ---------- Dossiers ---------- */

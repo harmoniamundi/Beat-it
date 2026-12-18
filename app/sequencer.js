@@ -2316,11 +2316,14 @@ Exporter.init({
     }
 });
 $('expBtn').addEventListener('click', () => Exporter.open());
+$('newBtn').addEventListener('click', () => Projects.newProject());
 // Sauvegardes (projects.js) : lancées au démarrage, une fois le projet en cours relu (voir plus bas)
 const projectDeps = {
     getData: () => JSON.parse(JSON.stringify(state)),
     open: openData,
     blank: () => openData(blankData()),
+    fresh: () => openData(JSON.parse(JSON.stringify(freshState()))),
+    isEmpty: () => !state.pats.some((p, k) => patHas(k)) && !state.song.length && !state.board.blocks.length,
     summary: projectSummary,
     isPlaying: () => playing
 };
@@ -2908,6 +2911,7 @@ function runShortcut(id) {
         case 'save': Projects.saveByShortcut(); break;
         case 'saveAs': Projects.saveAs(); break;
         case 'saved': Projects.toggle(); break;
+        case 'newProject': Projects.newProject(); break;
         case 'export': Exporter.open(); break;
         case 'import': Projects.pickImport(); break;
         case 'title': { if (fsMode) setFs(''); const t = $('songTitle'); t.focus(); t.select(); break; }
@@ -2952,6 +2956,7 @@ const KB_TITLES = {
     '#drumGen': 'drumGen', '#melGen': 'melGen', '#drumRand': 'drumRand', '#melRand': 'melRand', '#melUp': 'melUp', '#melDown': 'melDown',
     '#fsAllBtn': 'fsAll', '.fs-open[data-fs="drum"]': 'fsDrum', '.fs-open[data-fs="mel"]': 'fsMel', '#drumFold': 'foldDrums', '#melSetFold': 'foldMel',
     '#asideBtn': 'aside', '#savedBtn': 'saved', '#expBtn': 'export', '#importBtn': 'import', '#songTitle': 'title',
+    '#newBtn': 'newProject',
     '#viewTabs [data-view="compose"]': 'viewCompose', '#viewTabs [data-view="arrange"]': 'viewArrange',
     '#arrModes [data-arr="table"]': 'viewTable', '#tbPerf': 'tablePerf', '#tbFit': 'tableFit', '#tbTake': 'tableTake', '#tbPerfGate': 'tableGate'
 };

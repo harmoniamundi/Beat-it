@@ -59,6 +59,7 @@ const KB_ACTIONS = [
     { id: 'tableTake', scope: 'app', group: 'Table de jeu', label: 'Enregistrer la prise', def: 'r' },
     { id: 'save',      scope: 'app', group: 'Projet', label: 'Sauvegarder le projet', def: 'Mod+s' },
     { id: 'saveAs',    scope: 'app', group: 'Projet', label: 'Sauvegarder sous…', def: 'Mod+Shift+s' },
+    { id: 'newProject', scope: 'app', group: 'Projet', label: 'Nouveau projet', def: 'Alt+n' },
     { id: 'saved',     scope: 'app', group: 'Projet', label: 'Fenêtre Sauvegardes', def: 'Mod+o' },
     { id: 'export',    scope: 'app', group: 'Projet', label: 'Exporter (projet, son, MIDI)', def: 'Mod+e' },
     { id: 'import',    scope: 'app', group: 'Projet', label: 'Importer un projet', def: 'Mod+i' },

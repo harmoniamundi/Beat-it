@@ -119,7 +119,7 @@ Par défaut : Espace jouer / arrêter · ⌥↑ / ⌥↓ tempo ± 5 · T tap tem
 ← / → pattern précédent / suivant · ⌥C / ⌥V copier / coller le pattern · E régler les pas · A accents · G générer la batterie · ⇧G générer la mélodie ·
 ⌥⇧↑ / ⌥⇧↓ mélodie d'un degré · I instrument des cases suivant · ⌥1 / ⌥2 vues Composer / Arranger · ⇧F plein écran · D replier la batterie ·
 ⇧D replier la gamme et les instruments · ⌘B colonne de réglages · X onglet Mixage · ⌘S sauvegarder · ⇧⌘S sauvegarder sous… · ⌘O Sauvegardes ·
-⌘E exporter · ⌘I importer · ⇧T titre du morceau · ⌥3 Arranger : Liste / Table de jeu · O ouvrir la porte · P mode performance · 0 tout voir ·
+⌥N nouveau projet · ⌘E exporter · ⌘I importer · ⇧T titre du morceau · ⌥3 Arranger : Liste / Table de jeu · O ouvrir la porte · P mode performance · 0 tout voir ·
 R enregistrer la prise. Fixes : ⌘Z annuler, ⇧⌘Z rétablir, Échap fermer ; dans la Table de jeu : Suppr, ⌘D, ⌘C / ⌘V, flèches.
 
 ## Gammes et modes
@@ -347,9 +347,15 @@ La gestion des sauvegardes reprend celle de Chord Scales (mêmes fenêtres, mêm
   volumes, gamme, mélange, sons édités, ouverture d'un projet… Les gestes rapprochés (glisser un curseur, peindre plusieurs cases) ne font qu'une étape ;
   80 étapes sont gardées, le temps de la session (elles s'effacent en rechargeant la page). L'instrument choisi dans la palette n'est pas une étape.
 - **Le projet en cours** est gardé automatiquement dans le navigateur, avec son titre : il se retrouve au prochain lancement.
+- **Nouveau** (premier bouton de l'en-tête, ou ⌥N) : une petite fenêtre pour commencer un projet.
+  - On peut lui donner un nom tout de suite (facultatif ; il reste modifiable dans le titre).
+  - *Grilles vides, mêmes sons* : patterns, chanson et Table de jeu vides ; les sons des instruments, les volumes, le tempo, la gamme et le style sont gardés.
+  - *Tout par défaut* : comme à la première ouverture de l'appli.
+  - Si le projet en cours a des changements non enregistrés, un encadré le signale, avec un bouton « Sauvegarder d'abord ».
+  - Le nouveau projet n'est sauvegardé qu'avec la disquette (ou ⌘S) ; ⌘Z ramène le projet d'avant.
 - **Disquette** (à côté du titre) ou ⌘S : enregistre le projet sous son titre (sans titre : le nom est demandé). Changer le titre d'un projet sauvegardé renomme sa sauvegarde.
 - **Sauvegardes** (bouton de l'en-tête) : une fenêtre flottante, qu'on déplace en glissant sa barre de titre (feuille du bas sur téléphone).
-  - *Sauvegarder « titre »*, *＋ Sauvegarder sous…*, *＋ Nouveau projet* (grilles vides et chanson vide ; sons, volumes et tempo gardés), *↓ Importer un fichier…* ;
+  - *Sauvegarder « titre »*, *＋ Sauvegarder sous…*, *＋ Nouveau projet* (ouvre la même fenêtre que le bouton Nouveau), *↓ Importer un fichier…* ;
   - la liste des projets : un clic l'ouvre (ce qui est une étape d'« Annuler ») ; **recherche** (sans tenir compte des accents ; Entrée ouvre le premier trouvé) ;
   - **dossiers** : « ＋ Dossier », bouton dossier d'un projet (ou glisser le projet sur un dossier) pour le ranger, ✎ renommer, × supprimer un dossier
     (ses projets reviennent dans « Sans dossier ») ;
