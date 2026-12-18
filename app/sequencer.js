@@ -23,6 +23,34 @@ const DRUMS = [
     { id: 'clave', drum: 'clave', name: 'Claves',         fam: 'skin'  }
 ];
 
+// Sons possibles de chaque piste (percussions de Chord Scales, audio/drum-synths.js) : [nom du coup, libellé].
+// Le premier est le son d'origine de la piste. Le choix vaut pour tous les patterns (state.dsnd ; seul un son différent est gardé).
+const DRUM_SOUNDS = {
+    kick:  [['kick', 'Standard'], ['rkick', 'Rock'], ['bdrum', 'Grosse caisse de fanfare'], ['cajonb', 'Cajón (grave)'], ['surdo', 'Surdo'],
+            ['zab', 'Zabumba'], ['tamb', 'Tambora (cumbia)'], ['tapan', 'Tapan (Balkans)'], ['dum', 'Darbuka (dum)']],
+    snare: [['snare', 'Standard'], ['rsnare', 'Rock'], ['clap', 'Clap'], ['cajont', 'Cajón (claqué)'], ['palma', 'Palmas'],
+            ['golpe', 'Golpe (tango)'], ['tek', 'Darbuka (tek)']],
+    rim:   [['rim', 'Rim'], ['pito', 'Claquement de doigts'], ['sorda', 'Palmas sourdes'], ['shell', 'Cáscara'], ['palo', 'Baguette sur le bois'],
+            ['bacal', 'Bacalhau'], ['stick', 'Baguette (tapan)'], ['ka', 'Darbuka (ka)']],
+    hat:   [['hat', 'Charley fermé'], ['pedal', 'Charley au pied'], ['shaker', 'Shaker'], ['ganza', 'Ganzá'], ['pandj', 'Pandeiro (platinelas)'],
+            ['tmbs', 'Tambourin (secousse)'], ['guirot', 'Güiro (court)'], ['guacu', 'Guacharaca (montante)'], ['trim', 'Triangle fermé']],
+    ohat:  [['ohat', 'Charley ouvert'], ['tmb', 'Tambourin'], ['guiro', 'Güiro (long)'], ['guacd', 'Guacharaca (descendante)'],
+            ['tri', 'Triangle ouvert'], ['chich', 'Chicharra (tango)']],
+    ride:  [['ride', 'Ride'], ['crash', 'Crash'], ['clash', 'Cymbales de fanfare']],
+    bell:  [['bell', 'Cloche'], ['agogoh', 'Agogô aigu'], ['agogol', 'Agogô grave']],
+    tom:   [['tom2', 'Tom médium'], ['tom1', 'Tom aigu'], ['tom3', 'Tom basse'], ['rtom1', 'Tom rock 1 (aigu)'], ['rtom2', 'Tom rock 2'],
+            ['rtom3', 'Tom rock 3'], ['rtom4', 'Tom rock 4 (basse)'], ['conga1', 'Conga aiguë'], ['conga2', 'Conga grave'], ['slap', 'Conga claquée'],
+            ['bongoh', 'Bongó aigu'], ['bongol', 'Bongó grave'], ['tamborim', 'Tamborim'], ['surdom', 'Surdo étouffé'], ['zabm', 'Zabumba étouffée'],
+            ['pandg', 'Pandeiro (pouce)'], ['pandt', 'Pandeiro (tapa)'], ['llam', 'Llamador (étouffé)'], ['llamo', 'Llamador (ouvert)'], ['daire', 'Daire']],
+    clave: [['clave', 'Claves'], ['latigo', 'Látigo (fouet)']]
+};
+const drumOf = dr => state.dsnd[dr.id] || dr.drum;
+// Sons que Chord Scales joue en couche sous un autre (clap avec la caisse claire, güiro et guacharaca sous les congas…) :
+// seuls sur une piste, ils seraient trop discrets ; on les remonte au niveau des autres.
+const DRUM_TRIM = { clap: 3, guirot: 2.5, guiro: 2, guacu: 1.6, ka: 1.5, stick: 1.4 };
+const drumTrim = drum => DRUM_TRIM[drum] || 1;
+const drumLabel = (id, drum) => { const o = (DRUM_SOUNDS[id] || []).find(x => x[0] === drum); return o ? o[1] : ''; };
+
 // Noms courts des pistes : sur téléphone, en vue Composer, le nom tient à gauche des cases (une ligne par piste)
 const DRUM_SHORT = { kick: 'GC', snare: 'CC', rim: 'Rim', hat: 'Ch.f', ohat: 'Ch.o', ride: 'Ride', bell: 'Clo', tom: 'Tom', clave: 'Clav' };
 
@@ -168,6 +196,7 @@ function freshState() {
         snd: {},                  // son de chaque instrument : patch FM (ou enveloppe pour les échantillons) + réglages de sortie (éditeur de son)
         insMute: {},              // instrument coupé dans le mélange (bouton M)
         insSolo: {},              // instrument écouté seul (bouton S) ; plusieurs solos s'additionnent
+        dsnd: {},                 // son choisi pour une piste de batterie (voir DRUM_SOUNDS), seulement s'il diffère du son d'origine
     };
     st.pats[0].pat = mkPat(PRESETS.rock.map);
     st.pats[0].mel = [mkMel(DEFAULT_RIFF, 'piano'), emptyMel(), emptyMel()];       // couches de grilles [couche][degré][pas] ; la couche 0 est la ligne principale
@@ -202,10 +231,13 @@ function parseInto(s) {
     state.style = PRESETS[s.style] ? s.style : (state.preset || 'rock');
     if (Number.isFinite(s.drumVol)) state.drumVol = clamp(Math.round(s.drumVol), 0, 100);
     if (Number.isFinite(s.melVol)) state.melVol = clamp(Math.round(s.melVol), 0, 100);
+    state.dsnd = {};
     DRUMS.forEach(d => {
         if (s.vol && Number.isFinite(s.vol[d.id])) state.vol[d.id] = clamp(s.vol[d.id], 0, 100);
         state.mute[d.id] = !!(s.mute && s.mute[d.id]);
         state.solo[d.id] = !!(s.solo && s.solo[d.id]);
+        const ds = s.dsnd && s.dsnd[d.id];
+        if (typeof ds === 'string' && ds !== d.drum && (DRUM_SOUNDS[d.id] || []).some(x => x[0] === ds)) state.dsnd[d.id] = ds;
     });
     if (Theory.ROOTS.indexOf(s.root) !== -1) state.root = s.root;
     if (Theory.SCALES.some(sc => sc.id === s.scale)) state.scale = s.scale;
@@ -374,9 +406,10 @@ function playDrumHit(dr, e, when, d, lv, off) {
     const vol = e && e.vol != null ? e.vol / 100 : 1, fx = fxOf(e);
     if (live.fx.roll && AU === SeqAudio && fxRouted('d', dr.id)) rat = Math.max(rat, live.amount < 0.5 ? 2 : live.amount < 0.85 ? 3 : 4);   // effet « Roulement »
     const t0 = when + (off || 0) / 100 * d, g = LV_GAIN[lv] || 1;
+    const drum = drumOf(dr), trim = drumTrim(drum);
     for (let k = 0; k < rat; k++) {
-        AU.playDrum(dr.id, dr.drum, safeWhen(t0 + k * d / rat + humTime()),
-            Math.min(1.1, 0.9 * g * vol * humVel() * (k === 0 ? 1 : 0.78)), fx);
+        AU.playDrum(dr.id, drum, safeWhen(t0 + k * d / rat + humTime()),
+            Math.min(1.1, 0.9 * g * vol * humVel() * (k === 0 ? 1 : 0.78)) * trim, fx);
     }
 }
 
@@ -738,6 +771,7 @@ function buildDrums() {
         const nameBtn = el('button', 'name');
         nameBtn.type = 'button';
         nameBtn.setAttribute('aria-label', 'Écouter : ' + dr.name);
+        nameBtn.title = drumLabel(dr.id, drumOf(dr));
         const led = el('i', 'led');
         nameBtn.append(led, el('span', 'nm-full', dr.name), el('span', 'nm-short', DRUM_SHORT[dr.id] || dr.name));
 
@@ -933,6 +967,11 @@ function paintMelCell(l, r, i, btn) {
     b.setAttribute('aria-label', (info ? info.name + info.octave : 'Note') + (def ? ' (' + def.label + ')' : '') + (l ? ', couche ' + (l + 1) : '') + ', pas ' + (i + 1) + ' sur ' + state.div);
     b.title = def ? def.label : '';
 }
+// Nom du son choisi pour chaque piste de batterie : bulle d'aide sur le nom de la piste, et dans l'onglet Mixage
+function paintDrumNames() {
+    dRows.forEach((row, ti) => { const b = row.querySelector('.name'); if (b) b.title = drumLabel(DRUMS[ti].id, drumOf(DRUMS[ti])); });
+    if (typeof renderDrumMix === 'function' && drumMixEl && drumMixEl.children.length) renderDrumMix();
+}
 function refreshAudible() {
     dRows.forEach((row, i) => row.classList.toggle('silent', !audible(DRUMS[i].id)));
     const dm = document.getElementById('drumMix');            // la table de mixage de la batterie suit aussi
@@ -991,7 +1030,8 @@ function flashMix(fired, ins) {
 }
 function auditionDrum(ti, lv) {
     if (!SeqAudio.init()) return;
-    SeqAudio.playDrum(DRUMS[ti].id, DRUMS[ti].drum, SeqAudio.now() + 0.01, 0.9 * (LV_GAIN[lv] || 1));
+    const drum = drumOf(DRUMS[ti]);
+    SeqAudio.playDrum(DRUMS[ti].id, drum, SeqAudio.now() + 0.01, 0.9 * (LV_GAIN[lv] || 1) * drumTrim(drum));
     blink(ti);
     const dm = $('drumMix');
     if (dm) blinkEl(dm.querySelector('.drum-row[data-t="' + ti + '"] .dot'));
@@ -1463,6 +1503,16 @@ function renderInsp() {
         setSeg($('iRat'), e.rat || 1);
         setSeg($('iOct'), e.oct || 0);
     }
+    $('iSndBlock').hidden = isMel;
+    if (!isMel) {
+        const selEl = $('iSnd'), list = DRUM_SOUNDS[id] || [];
+        if (selEl.dataset.lane !== id) {
+            selEl.textContent = '';
+            list.forEach(([v, label]) => { const o = el('option', null, label); o.value = v; selEl.append(o); });
+            selEl.dataset.lane = id;
+        }
+        selEl.value = drumOf(DRUMS[laneIdx(id)]);
+    }
     $('iLen').value = effLen(id);
     $('iLen').max = state.div;
     setSeg($('iDir'), state.dir[id]);
@@ -1611,6 +1661,17 @@ insp.addEventListener('input', e => {
     else if (k === 'inv') setExt('inv', t.checked);
 });
 $('iLen').addEventListener('change', () => setLen($('iLen').value));
+// Son de la piste de batterie choisie : on l'entend aussitôt
+function setDrumSound(v) {
+    if (!sel || sel.lane === MEL) return;
+    const ti = laneIdx(sel.lane), dr = DRUMS[ti];
+    if (!(DRUM_SOUNDS[dr.id] || []).some(x => x[0] === v)) return;
+    if (v === dr.drum) delete state.dsnd[dr.id]; else state.dsnd[dr.id] = v;
+    paintDrumNames();
+    auditionDrum(ti);
+    save();
+}
+$('iSnd').addEventListener('change', () => setDrumSound($('iSnd').value));
 $('iOff').addEventListener('input', () => setOff($('iOff').value));
 $('iRotL').addEventListener('click', () => rotateLane(-1));
 $('iRotR').addEventListener('click', () => rotateLane(1));
@@ -1640,6 +1701,7 @@ insp.addEventListener('click', e => {
         if (sel.step != null) { delete state.ext[sel.lane][sel.step]; paintStep(sel.lane, sel.step); renderInsp(); save(); }
         return;
     }
+    if (b.id === 'iSndPlay') { if (sel.lane !== MEL) auditionDrum(laneIdx(sel.lane)); return; }
     if (b.id === 'iResetLane') { state.len[sel.lane] = 0; state.dir[sel.lane] = 'fwd'; state.off[sel.lane] = 0; paintLen(); renderInsp(); save(); return; }
     const k = b.dataset.k, v = b.dataset.v;
     if (k === 'lv') setLevel(+v);
@@ -1882,7 +1944,7 @@ function renderDrumMix() {
             const name = el('button', 'ins-name');
             name.type = 'button';
             name.title = 'Écouter';
-            name.append(el('i', 'dot'), el('span', null, dr.name));
+            name.append(el('i', 'dot'), el('span', 'dn', dr.name));
             const inp = el('input', 'rng');
             inp.type = 'range'; inp.min = 0; inp.max = 100; inp.step = 1;
             inp.setAttribute('aria-label', 'Volume : ' + dr.name);
@@ -1896,7 +1958,8 @@ function renderDrumMix() {
         });
     }
     drumMixEl.querySelectorAll('.drum-row').forEach(row => {
-        const id = DRUMS[+row.dataset.t].id, inp = row.querySelector('input');
+        const dr = DRUMS[+row.dataset.t], id = dr.id, inp = row.querySelector('input');
+        row.querySelector('.dn').textContent = dr.name + (state.dsnd[id] ? ' · ' + drumLabel(id, state.dsnd[id]) : '');
         if (document.activeElement !== inp) inp.value = state.vol[id];
         row.querySelector('output').textContent = String(state.vol[id]);
         paintRange(inp);

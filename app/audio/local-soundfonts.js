@@ -21,22 +21,28 @@ function localSoundfontUrl(name, soundfont, format) {
 
 // Instruments réellement demandés par l'appli (banque, nom). Si on ajoute un timbre dans audio-engine.js, on l'ajoute ici
 // ET on copie son fichier dans app/sounds/.
+// Les mêmes fichiers que Chord Scales (guitares, accordéons, contrebasse : sons repris de Chord Scales, voir sound-lib.js).
 const LOCAL_SOUNDFONT_INSTRUMENTS = [
     ['FluidR3_GM', 'acoustic_grand_piano'],
     ['FluidR3_GM', 'electric_bass_finger'],
+    ['FluidR3_GM', 'acoustic_bass'],
+    ['MusyngKite', 'acoustic_guitar_nylon'],
+    ['MusyngKite', 'electric_guitar_clean'],
+    ['MusyngKite', 'accordion'],
+    ['MusyngKite', 'tango_accordion'],
     ['MusyngKite', 'trumpet']
 ];
 
-// Échantillons « maison » (orgue, guitare, cordes, flûte, marimba, cloches…), rendus depuis la banque General MIDI TimGM6mb
+// Échantillons « maison » (orgue d'église, guitare acier, cordes, flûte, marimba, cloches…), rendus depuis la banque General MIDI TimGM6mb
 // (licence GPL-2, voir app/licenses/TimGM6mb-GPL2.txt) : une note tous les 3 demi-tons, un fichier par son.
 // Ils sont lus par audio-engine.js (pas par soundfont-player). Cette liste doit rester celle de SoundLib.VOICES
 // (sound-lib.test.js le vérifie). Un fichier n'est téléchargé que si un instrument s'en sert ; le service worker (sw.js)
 // les garde tous en cache pour le mode hors ligne.
 const LOCAL_BANK_DIR = 'app/sounds/Bank';
 const LOCAL_BANK_NAMES = [
-    'organ_drawbar', 'organ_rock', 'organ_church',
-    'guitar_nylon', 'guitar_steel', 'guitar_clean',
-    'strings_ens', 'strings_violin', 'strings_cello', 'strings_pizz',
+    'organ_church',
+    'guitar_steel',
+    'strings_ens', 'strings_cello', 'strings_pizz',
     'flute', 'flute_pan', 'flute_rec', 'clarinet', 'oboe',
     'marimba', 'xylophone', 'vibes', 'celesta',
     'bells_tubular', 'glockenspiel', 'musicbox', 'choir'

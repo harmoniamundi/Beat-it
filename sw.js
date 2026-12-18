@@ -7,11 +7,13 @@
 //    l'installation (si un seul fichier manque, l'installation échoue et l'ancienne version reste en place).
 //    Servi « réseau d'abord » (3 s maximum) : en ligne, on a toujours la dernière version publiée ; hors ligne
 //    ou réseau trop lent, on prend la copie gardée. Aucun numéro de version à penser à changer.
-//  - « sounds » : les ~17 Mo d'échantillons d'instruments (piano, basse, trompette et les sons maison de app/sounds/Bank/). Servi « cache d'abord » (ils ne changent jamais) et
+//  - « sounds » : les ~30 Mo d'échantillons d'instruments (piano, basses, guitares, accordéons, trompette, cuivres et cordes VPO de
+//    app/sounds/VPO/, sons maison de app/sounds/Bank/). Servi « cache d'abord » (ils ne changent jamais) et
 //    téléchargé en arrière-plan, un par un, quand la page le demande (message « precache-sounds »).
 // Si on ajoute ou retire un fichier de l'appli, il faut aussi le mettre (ou l'enlever) dans SHELL_FILES ci-dessous.
 
 importScripts('app/audio/local-soundfonts.js'); // définit LOCAL_SOUNDFONT_FILES
+importScripts('app/audio/vpo-brass.js'); // définit VPO_ALL_FILES (cuivres et cordes Virtual Playing Orchestra)
 
 const SHELL_CACHE = 'sequenceur-shell-v1';
 const SOUNDS_CACHE = 'sequenceur-sounds-v1';
@@ -29,7 +31,11 @@ const SHELL_FILES = [
     'app/fonts/Kalam-Bold.woff',
     'app/vendor/soundfont-player.min.js',
     'app/audio/local-soundfonts.js',
+    'app/audio/audio-config.js',
     'app/audio/drum-synths.js',
+    'app/audio/rock-synths.js',
+    'app/audio/vpo-brass.js',
+    'app/audio/cs-voices.js',
     'app/audio/fm-synth.js',
     'app/audio/sound-lib.js',
     'app/audio/synth-voices.js',
@@ -134,9 +140,10 @@ function precacheSounds() {
     if (precaching) return precaching;
     precaching = (async () => {
         const cache = await caches.open(SOUNDS_CACHE);
-        const total = LOCAL_SOUNDFONT_FILES.length;
+        const files = LOCAL_SOUNDFONT_FILES.concat(VPO_ALL_FILES);
+        const total = files.length;
         let done = 0, failed = 0, downloaded = 0;
-        for (const file of LOCAL_SOUNDFONT_FILES) {
+        for (const file of files) {
             const url = scopeUrl(file);
             try {
                 if (!(await cache.match(url))) {

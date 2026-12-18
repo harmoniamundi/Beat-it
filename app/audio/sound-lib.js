@@ -9,11 +9,15 @@
 //   - out   : curseurs de l'éditeur (attaque, relâchement, brillance, vibrato, chorus, écho, réverbération, volume…).
 //   - syn   : seulement pour les sons « synthé » (forme d'onde, voix superposées, filtre…).
 //   - fm    : seulement pour « fm » (voir fm-synth.js).
-// Les sons sont de quatre sortes (kind) :
-//   sf    échantillons soundfont-player (piano, basse, trompette), fichiers dans app/sounds/<banque>/
+// Les sons sont de six sortes (kind) :
+//   sf    échantillons soundfont-player (piano, basses, guitares, accordéons), fichiers dans app/sounds/<banque>/
+//   vpo   échantillons Virtual Playing Orchestra (cuivres, violon, contrebasse à l'archet), app/sounds/VPO/ (vpo-brass.js)
 //   bank  échantillons maison, une note tous les 3 demi-tons, fichiers dans app/sounds/Bank/ (voir audio-engine.js)
+//   cs    instrument synthétisé repris de Chord Scales (orgue à tirettes, string machine, piano électrique ; rock-synths.js)
 //   synth synthé soustractif calculé en direct par le navigateur (oscillateurs → filtre → enveloppe)
 //   fm    patch FM à 6 opérateurs, calculé note par note (fm-synth.js)
+// Quand un son existe aussi dans Chord Scales, c'est celui de Chord Scales qui est pris (même échantillon, même chaîne de
+// timbre : voir audio/cs-voices.js).
 
 const SoundLib = (() => {
     'use strict';
@@ -75,31 +79,70 @@ const SoundLib = (() => {
     // (touches frappées : elles sonnent même si la case est courte) ; lvl = niveau (synthés) ; syn = réglages du synthé.
     const S = (id, label, out, syn, extra) => Object.assign({ id, label, kind: 'synth', out: out || {}, syn: syn || {} }, extra || {});
     const B = (id, label, file, out, extra) => Object.assign({ id, label, kind: 'bank', file, out: out || {} }, extra || {});
+    // Sons repris de Chord Scales (voir audio/cs-voices.js) :
+    //   sf + tone  échantillon soundfont-player passé dans la chaîne de timbre de Chord Scales (guitares, accordéons)
+    //   sf + amp   guitare électrique dans l'ampli de Chord Scales (AMP_TONES de rock-synths.js : clair, crunch, saturé…)
+    //   vpo        échantillons Virtual Playing Orchestra (vpo-brass.js) : cuivres, violon, contrebasse à l'archet ;
+    //              short = échantillon des notes courtes (≤ shortMax s) ; sfb = échantillon de secours si le fichier VPO manque
+    //   cs         instrument synthétisé de Chord Scales (rock-synths.js) : orgue à tirettes (reg), string machine, piano électrique
+    // gain = niveau de l'instrument (ramené à celui des autres sons de Beat it) ; reeds = deux jeux d'anches désaccordés (cents).
+    const C = (id, label, extra) => Object.assign({ id, label }, extra);
     const VOICES = {
-        piano: [{ id: 'piano', label: 'Piano', kind: 'sf', sf: 'acoustic_grand_piano', bank: 'FluidR3_GM', out: { att: 22, rel: 51, rev: 20 } }],
+        piano: [
+            { id: 'piano', label: 'Piano', kind: 'sf', sf: 'acoustic_grand_piano', bank: 'FluidR3_GM', out: { att: 22, rel: 51, rev: 20 } },
+            C('epiano', 'Piano électrique', { kind: 'cs', make: 'epiano', tone: 'epiano', gain: 0.65, out: { att: 10, rel: 50, rev: 22 } })
+        ],
         organ: [
-            B('drawbar', 'Drawbar', 'organ_drawbar', { att: 8, rel: 22, cho: 30, rev: 25 }),
-            B('rock', 'Rock', 'organ_rock', { att: 8, rel: 22, cho: 20, rev: 20 }),
+            C('drawbar', 'Drawbar (jazz)', { kind: 'cs', make: 'organ', reg: 'jazz', tone: 'organ', gain: 0.92, out: { att: 0, rel: 23, rev: 22 } }),
+            C('rock', 'Rock', { kind: 'cs', make: 'organ', reg: 'rock', tone: 'organDrive', gain: 0.92, out: { att: 0, rel: 23, rev: 20 } }),
+            C('full', 'Plein jeu', { kind: 'cs', make: 'organ', reg: 'full', tone: 'organ', gain: 0.92, out: { att: 0, rel: 23, rev: 22 } }),
+            C('soft', 'Doux', { kind: 'cs', make: 'organ', reg: 'soft', tone: 'organ', gain: 1.32, out: { att: 0, rel: 23, rev: 22 } }),
             B('church', 'Église', 'organ_church', { att: 14, rel: 40, rev: 55 })
         ],
         guitar: [
-            B('nylon', 'Nylon', 'guitar_nylon', { att: 4, rel: 44, rev: 22 }, { hold: 0.5 }),
+            C('nylon', 'Nylon', { kind: 'sf', sf: 'acoustic_guitar_nylon', bank: 'MusyngKite', tone: 'nylon', gain: 0.64, hold: 0.5, out: { att: 2, rel: 44, rev: 22 } }),
+            C('flamenca', 'Flamenca', { kind: 'sf', sf: 'acoustic_guitar_nylon', bank: 'MusyngKite', tone: 'flamenca', gain: 0.68, hold: 0.5, out: { att: 2, rel: 44, rev: 20 } }),
+            C('violao', 'Violão', { kind: 'sf', sf: 'acoustic_guitar_nylon', bank: 'MusyngKite', tone: 'violao', gain: 0.65, hold: 0.5, out: { att: 2, rel: 44, rev: 22 } }),
+            C('tres', 'Tres cubain', { kind: 'sf', sf: 'acoustic_guitar_nylon', bank: 'MusyngKite', tone: 'tres', gain: 0.65, hold: 0.5, out: { att: 2, rel: 40, rev: 20 } }),
             B('steel', 'Acier', 'guitar_steel', { att: 4, rel: 44, rev: 22 }, { hold: 0.5 }),
-            B('clean', 'Électrique clair', 'guitar_clean', { att: 4, rel: 44, cho: 25, rev: 28 }, { hold: 0.5 })
+            C('clean', 'Électrique clair', { kind: 'sf', sf: 'electric_guitar_clean', bank: 'MusyngKite', tone: 'amp', amp: 'clean', gain: 0.9, hold: 0.5, out: { att: 2, rel: 44, rev: 24 } }),
+            C('jazz', 'Électrique jazz', { kind: 'sf', sf: 'electric_guitar_clean', bank: 'MusyngKite', tone: 'jazzgtr', gain: 0.93, hold: 0.5, out: { att: 2, rel: 46, rev: 24 } }),
+            C('crunch', 'Crunch', { kind: 'sf', sf: 'electric_guitar_clean', bank: 'MusyngKite', tone: 'amp', amp: 'crunch', gain: 0.56, hold: 0.5, out: { att: 2, rel: 40, rev: 20 } }),
+            C('drive', 'Saturée', { kind: 'sf', sf: 'electric_guitar_clean', bank: 'MusyngKite', tone: 'amp', amp: 'drive', gain: 0.6, hold: 0.5, out: { att: 2, rel: 40, rev: 18 } }),
+            C('heavy', 'Lourde', { kind: 'sf', sf: 'electric_guitar_clean', bank: 'MusyngKite', tone: 'amp', amp: 'heavy', gain: 0.42, hold: 0.5, out: { att: 2, rel: 40, rev: 16 } }),
+            C('surf', 'Surf', { kind: 'sf', sf: 'electric_guitar_clean', bank: 'MusyngKite', tone: 'amp', amp: 'surf', gain: 0.77, hold: 0.5, out: { att: 2, rel: 44, rev: 26 } }),
+            C('afro', 'Afro (claire)', { kind: 'sf', sf: 'electric_guitar_clean', bank: 'MusyngKite', tone: 'amp', amp: 'afro', gain: 0.54, hold: 0.5, out: { att: 2, rel: 42, rev: 22 } }),
+            C('round', 'Ronde (rumba)', { kind: 'sf', sf: 'electric_guitar_clean', bank: 'MusyngKite', tone: 'amp', amp: 'rumba', gain: 0.5, hold: 0.5, out: { att: 2, rel: 44, rev: 22 } })
         ],
         strings: [
             B('ensemble', 'Ensemble', 'strings_ens', { att: 62, rel: 56, cho: 30, rev: 38 }),
-            B('violin', 'Violon', 'strings_violin', { att: 50, rel: 48, vib: 28, rev: 34 }),
+            C('machine', 'String machine', { kind: 'cs', make: 'strings', tone: 'machine', gain: 1.2, out: { att: 70, rel: 60, rev: 34 } }),
+            C('violin', 'Violon', { kind: 'vpo', vpo: 'violin', short: 'violin_stc', shortMax: 0.2, tone: 'violin', xfade: true, gain: 0.91, out: { att: 34, rel: 41, rev: 30 } }),
             B('cello', 'Violoncelle', 'strings_cello', { att: 52, rel: 50, vib: 24, rev: 34 }),
+            C('arco', 'Contrebasse (archet)', { kind: 'vpo', vpo: 'contrabass', xfade: true, gain: 1.2, out: { att: 38, rel: 48, rev: 26 } }),
             B('pizz', 'Pizzicato', 'strings_pizz', { att: 2, rel: 40, rev: 26 }, { hold: 0.4 })
         ],
-        bass: [{ id: 'bass', label: 'Basse', kind: 'sf', sf: 'electric_bass_finger', bank: 'FluidR3_GM', out: { att: 22, rel: 51, rev: 20 } }],
+        bass: [
+            { id: 'bass', label: 'Basse', kind: 'sf', sf: 'electric_bass_finger', bank: 'FluidR3_GM', out: { att: 22, rel: 51, rev: 20 } },
+            C('upright', 'Contrebasse', { kind: 'sf', sf: 'acoustic_bass', bank: 'FluidR3_GM', gain: 1.3, out: { att: 16, rel: 46, rev: 18 } })
+        ],
         synthbass: [
             S('round', 'Ronde', { att: 6, rel: 34, rev: 8 }, { wave: 'saw', uni: 1, sub: 55, fc: 22, q: 22, fenv: 45, fdec: 30, dec: 38, sus: 70 }, { lvl: 0.0897 }),
             S('acid', 'Acide', { att: 4, rel: 28, rev: 8 }, { wave: 'saw', uni: 1, sub: 0, fc: 18, q: 72, fenv: 78, fdec: 26, dec: 32, sus: 45 }, { lvl: 0.13 }),
             S('sub', 'Sub', { att: 8, rel: 36, rev: 4 }, { wave: 'tri', uni: 1, sub: 70, fc: 40, q: 4, fenv: 15, fdec: 30, dec: 40, sus: 85 }, { lvl: 0.0683 })
         ],
-        trumpet: [{ id: 'trumpet', label: 'Trompette', kind: 'sf', sf: 'trumpet', bank: 'MusyngKite', out: { att: 22, rel: 51, rev: 20 } }],
+        trumpet: [
+            C('trumpet', 'Trompette', { kind: 'vpo', vpo: 'trumpet', tone: 'trumpet', sfb: ['trumpet', 'MusyngKite'], env: [0.24, 0.76], gain: 0.4, out: { att: 29, rel: 38, rev: 20 } })
+        ],
+        brass: [
+            C('trombone', 'Trombone', { kind: 'vpo', vpo: 'trombone', tone: 'trombone', env: [0.24, 0.76], gain: 0.66, out: { att: 35, rel: 41, rev: 20 } }),
+            C('horn', 'Cor', { kind: 'vpo', vpo: 'french_horn', tone: 'horn', env: [0.3, 0.84], gain: 0.53, out: { att: 38, rel: 41, rev: 24 } }),
+            C('tuba', 'Tuba', { kind: 'vpo', vpo: 'tuba', short: 'tuba_stc', shortMax: 0.28, tone: 'tuba', env: [0.12, 0.85], gain: 1.17, out: { att: 27, rel: 37, rev: 14 } })
+        ],
+        accordion: [
+            C('accordion', 'Accordéon', { kind: 'sf', sf: 'accordion', bank: 'MusyngKite', tone: 'accordion', reeds: [-9, 9], gain: 0.84, out: { att: 17, rel: 30, rev: 20 } }),
+            C('bandoneon', 'Bandonéon', { kind: 'sf', sf: 'tango_accordion', bank: 'MusyngKite', tone: 'bandoneon', reeds: [-8, 8], gain: 0.62, out: { att: 29, rel: 33, rev: 22 } })
+        ],
         flute: [
             B('flute', 'Flûte', 'flute', { att: 40, rel: 36, vib: 28, rev: 28 }),
             B('pan', 'Flûte de pan', 'flute_pan', { att: 38, rel: 36, vib: 12, rev: 30 }),
@@ -197,7 +240,7 @@ const SoundLib = (() => {
             const p = FM.cleanPatch(raw.fm);
             if (!sameJson(p, FM.FACTORY[slot])) { s.voice = 'fm'; s.fm = p; }
         }
-        if (Array.isArray(raw.env) && voice(slot, s.voice).kind === 'sf') {          // enveloppe des échantillons : attaque et relâchement
+        if (Array.isArray(raw.env) && ['sf', 'vpo'].includes(voice(slot, s.voice).kind)) {          // enveloppe des échantillons : attaque et relâchement
             const e = FM.cleanEnv(raw.env);
             if (e[0] > 0) s.out.att = sliderOf(attSec, e[0]);
             if (e[3] > 0) s.out.rel = sliderOf(relSec, e[3]);
@@ -219,6 +262,8 @@ const SoundLib = (() => {
     // Ce que l'éditeur propose pour chaque sorte de son : curseurs utiles (les autres sont masqués)
     const HIDE = {
         sf: { vib: 1, vrt: 1 },
+        vpo: { vib: 1, vrt: 1 },
+        cs: { vib: 1, vrt: 1 },
         bank: {},
         synth: {},
         fm: { att: 1, rel: 1 }
@@ -233,11 +278,27 @@ const SoundLib = (() => {
         return out;
     };
     const bankUrl = (file) => BANK_DIR + '/' + file + '.js';
+    // Échantillons soundfont-player demandés par les sons ([banque, nom], sans doublon ; secours des sons VPO compris)
+    const sfFiles = () => {
+        const out = [], seen = new Set();
+        const add = (bank, name) => { const k = bank + '/' + name; if (!seen.has(k)) { seen.add(k); out.push([bank, name]); } };
+        slots().forEach((slot) => VOICES[slot].forEach((v) => {
+            if (v.kind === 'sf') add(v.bank, v.sf);
+            if (v.kind === 'vpo' && v.sfb) add(v.sfb[1], v.sfb[0]);
+        }));
+        return out;
+    };
+    // Fichiers Virtual Playing Orchestra demandés par les sons (notes tenues et notes courtes)
+    const vpoFiles = () => {
+        const out = new Set();
+        slots().forEach((slot) => VOICES[slot].forEach((v) => { if (v.kind === 'vpo') { out.add(v.vpo); if (v.short) out.add(v.short); } }));
+        return Array.from(out);
+    };
 
     return {
         OUT, OUT_KEYS, SYN, SYN_KEYS, WAVES, VOICES, FM_VOICE,
         slots, voiceList, voice, defaultVoiceId, defaultSound, withVoice, cleanSound, cleanOut, cleanSyn, applies, hasFm,
-        attSec, relSec, decSec, cutHz, vibCents, vibHz, echoSec, sliderOf, bankFiles, bankUrl, BANK_DIR
+        attSec, relSec, decSec, cutHz, vibCents, vibHz, echoSec, sliderOf, bankFiles, bankUrl, BANK_DIR, sfFiles, vpoFiles
     };
 })();
 

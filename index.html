@@ -650,6 +650,16 @@
     </div>
 
     <div class="insp-body insp-lane">
+        <div id="iSndBlock" hidden>
+            <div class="fx-title">Son de la piste</div>
+            <div class="fx">
+                <div class="cond-line">
+                    <select id="iSnd" class="sel" aria-label="Son de la piste"></select>
+                    <button type="button" id="iSndPlay" class="btn-sm" title="Écouter le son de la piste">▶ Écouter</button>
+                </div>
+                <p class="hint">Les percussions de Chord Scales : batterie rock, percussions latines, brésiliennes, flamenco, cumbia, Balkans… Le son choisi vaut pour tous les patterns.</p>
+            </div>
+        </div>
         <div class="fx-title">Boucle et décalage de la piste</div>
         <div class="fx">
             <div class="row-between">
@@ -694,7 +704,11 @@
 
 <script src="app/vendor/soundfont-player.min.js"></script>
 <script src="app/audio/local-soundfonts.js"></script>
+<script src="app/audio/audio-config.js"></script>
 <script src="app/audio/drum-synths.js"></script>
+<script src="app/audio/rock-synths.js"></script>
+<script src="app/audio/vpo-brass.js"></script>
+<script src="app/audio/cs-voices.js"></script>
 <script src="app/audio/fm-synth.js"></script>
 <script src="app/audio/sound-lib.js"></script>
 <script src="app/audio/synth-voices.js"></script>

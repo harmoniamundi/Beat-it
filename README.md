@@ -142,9 +142,17 @@ on peut donc mélanger (une ligne de basse, un accord d'orgue, une mélodie de f
 - Des cases voisines d'un **même instrument** sur un même degré forment une note tenue (même si elles sont sur des couches différentes) ; un autre instrument recommence une note.
 - « Octave » (à droite de la palette) décale tout un instrument de −3 à +3 octaves sans toucher à la grille
   (la basse est proposée 2 octaves plus bas, comme son registre naturel).
-- 15 instruments, chacun avec **plusieurs sons au choix** (voir « Éditeur de son ») : Piano, Basse et Trompette (enregistrements
-  d'instruments réels) ; Orgue, Guitare, Cordes, Basse synthé, Flûte, Clarinette, Marimba, Vibraphone, Carillon et Nappe
-  (échantillons légers tirés de la banque TimGM6mb) ; Synthé et Chiptune (synthétiseur calculé dans le navigateur).
+- 17 instruments, chacun avec **plusieurs sons au choix** (voir « Éditeur de son ») : Piano, Orgue, Guitare, Cordes, Basse, Basse synthé,
+  Trompette, Cuivres (trombone, cor, tuba), Accordéon (accordéon, bandonéon), Flûte, Clarinette, Marimba, Vibraphone, Carillon, Synthé,
+  Chiptune et Nappe.
+- **Sons repris de Chord Scales** : quand un son existe aussi dans Chord Scales, c'est celui de Chord Scales qui joue (même échantillon,
+  même chaîne de timbre) : guitare nylon (MusyngKite), guitare électrique dans l'ampli de Chord Scales, orgue à tirettes avec cabine Leslie,
+  violon et trompette Virtual Playing Orchestra, clic du métronome. Les sons qui n'existaient que dans Chord Scales ont été ajoutés :
+  piano électrique, orgue *Plein jeu* et *Doux*, guitares *Flamenca*, *Violão*, *Tres cubain*, *Électrique jazz*, *Crunch*, *Saturée*,
+  *Lourde*, *Surf*, *Afro*, *Ronde*, *String machine*, contrebasse à l'archet, contrebasse (pizzicato), trombone, cor, tuba, accordéon,
+  bandonéon, et toutes les percussions (voir « Son d'une piste de batterie »). Les sons propres à Beat it (orgue d'église, guitare acier,
+  ensemble de cordes, violoncelle, pizzicato, flûtes, clarinette, hautbois, marimba, vibraphone, cloches, chœur, synthés) restent inchangés.
+- Violon et tuba prennent d'eux-mêmes l'enregistrement des notes courtes (spiccato, staccato) pour les notes brèves.
 - **Mélange** : dans l'onglet **Mixage** de la colonne de gauche, sous « Instruments de la mélodie », un curseur par instrument qui joue dans la mélodie (plus celui de la palette, pour le régler avant de poser des cases), à la couleur de l'instrument. De 0 à 150 % ; 100 = niveau d'origine. Le curseur « Mélodie » reste le niveau général de l'ensemble. Relâcher un curseur fait entendre l'instrument à son nouveau niveau ; les niveaux sont enregistrés avec le reste.
   Chaque instrument a aussi ses boutons **M** (couper) et **S** (l'écouter seul), comme les pistes de batterie : plusieurs solos s'additionnent, la ligne d'un instrument coupé ou hors solo s'estompe, et le son déjà parti (une nappe tenue) s'arrête aussitôt. Le solo ne concerne que les instruments de la mélodie, pas la batterie. Un solo laissé sur un instrument qui n'a plus aucune note est ignoré. Coupures et solos sont enregistrés avec le reste.
 - Les anciennes sauvegardes sont reprises : leurs cases prennent l'instrument qui était alors choisi (elles forment la ligne principale).
@@ -156,8 +164,9 @@ Bouton **crayon** ✎ (à côté du titre « Instrument des cases », au-dessus 
 Une fenêtre s'ouvre ; en haut, la rangée des instruments (on peut en changer sans la fermer), en bas le bouton **Écouter** et les boutons *Annuler le changement* / *Réglages d'origine*.
 Chaque réglage fait entendre le résultat un instant après ; pendant la lecture, il s'applique aux notes suivantes.
 
-1. **Son** : des tuiles à toucher, par exemple pour l'orgue *Drawbars, Rock, Église*, pour la guitare *Nylon, Acier, Électrique*,
-   pour les cordes *Ensemble, Violon, Violoncelle, Pizzicato*… Le dernier choix, « Synthé FM (DX7) », ouvre le moteur FM à 6 opérateurs (voir plus bas).
+1. **Son** : des tuiles à toucher, par exemple pour l'orgue *Drawbar (jazz), Rock, Plein jeu, Doux, Église*, pour la guitare *Nylon, Flamenca,
+   Violão, Tres cubain, Acier, Électrique clair, Électrique jazz, Crunch, Saturée, Lourde, Surf, Afro, Ronde*, pour les cordes *Ensemble,
+   String machine, Violon, Violoncelle, Contrebasse (archet), Pizzicato*… Le dernier choix, « Synthé FM (DX7) », ouvre le moteur FM à 6 opérateurs (voir plus bas).
 2. **Forme de la note** : une petite courbe qui suit les curseurs. *Attaque* (du coup sec au lever lent) et *Relâchement* (de la note coupée à la traîne longue) ; pour les synthés, *Descente* et *Maintien* en plus.
 3. **Timbre** (*Brillance*, *Mordant*), **Mouvement** (*Vibrato*, *Chorus*), **Espace** (*Écho*, *Réverbération*), **Niveau** (*Volume*, *Position gauche-droite*, *Accord*) :
    des curseurs avec leur description en français et leurs deux extrémités (« sourd » ↔ « brillant »).
@@ -220,7 +229,12 @@ Les conditions comptent les tours de la boucle de chaque piste, depuis le début
   les suivent, pour la batterie comme pour la mélodie) ; *Vider la piste* l'efface.
 - **↑ Degré / ↓ Degré** (menu ⋯ de la mélodie) : monte ou descend toute la mélodie, couches comprises, d'une ligne de la gamme. Si une note est déjà tout en haut (ou en bas) de la grille, rien ne bouge
   et un message le dit. (Changer *Fondamentale* ou *Registre* transpose aussi, mais en gardant les mêmes degrés.)
-- **Métronome** (colonne de gauche, onglet Options) : *Clic pendant la lecture* (plus aigu sur le premier temps) et *Compte d'une mesure avant de jouer*. Ces deux réglages sont ceux de l'outil : gardés dans le navigateur,
+- **Son d'une piste de batterie** (dans le réglage de boucle d'une piste, le petit bouton « 16→ ») : menu *Son de la piste* et bouton *Écouter*.
+  Chaque piste peut prendre une percussion de Chord Scales de la même famille : grosse caisse rock, de fanfare, cajón, surdo, zabumba, tambora,
+  tapan, darbuka ; caisse claire rock, clap, cajón claqué, palmas, golpe ; claquement de doigts, cáscara, bacalhau ; shaker, ganzá, pandeiro,
+  tambourin, güiro, guacharaca, triangle ; crash, cymbales de fanfare ; agogô ; toms rock, congas, bongós, tamborim, llamador, daire ; látigo…
+  Le son choisi vaut pour tous les patterns et s'enregistre avec le projet (« Annuler » le défait). Dans l'onglet Mixage, il s'affiche après le nom de la piste.
+- **Métronome** (colonne de gauche, onglet Options) : *Clic pendant la lecture* (premier temps plus fort ; le son est celui du métronome mécanique de Chord Scales) et *Compte d'une mesure avant de jouer*. Ces deux réglages sont ceux de l'outil : gardés dans le navigateur,
   ils ne font pas partie des projets ni de l'historique, et le clic n'est pas dans les exports.
 
 ## Notes tenues et continuité de la boucle
@@ -232,7 +246,8 @@ Les conditions comptent les tours de la boucle de chaque piste, depuis le début
   nouvelle attaque au retour de la boucle. Si toute la boucle est tenue, chaque tour reprend la note avec un léger recouvrement et une attaque courte. En mode Chanson, la même règle vaut
   d'une étape à la suivante, même si le pattern change (voir « Patterns et chanson »). Le réglage est enregistré avec le projet et vaut aussi pour les exports.
 - Les sons tenus à échantillons (flûte, orgue, cordes, clarinette, nappe…) **bouclent leur partie stable** : une note plus longue que l'enregistrement (3 à 4 s) continue sans s'éteindre. Les sons
-  qui décroissent naturellement (piano, guitare, cloches, marimba…) et la trompette (soundfont) ne bouclent pas.
+  qui décroissent naturellement (piano, guitare, cloches, marimba…) ne bouclent pas. Les cuivres, le violon et la contrebasse à l'archet
+  (Virtual Playing Orchestra) ont leurs propres boucles ; le violon enchaîne des passages de son enregistrement pour les notes très longues.
 
 ## Replier la batterie et les réglages de la mélodie
 
@@ -327,7 +342,8 @@ Bouton **Exporter** (en haut à gauche). On choisit la durée : le nombre de mes
   (échos, réverbération) revient au début du fichier, pour qu'il boucle sans coupure. En entiers, un son qui dépasserait 0 dB est ramené juste en dessous.
 - **Une piste par fichier (.zip)** : un WAV par piste de batterie et par instrument de la mélodie qui joue, tous de la même longueur, pour les mixer dans un logiciel de studio.
   Les pistes sont rendues sans le compresseur général de l'appli (le mix, lui, le garde) ; un avertissement apparaît si l'une dépasse 0 dB (choisir alors 32 bits flottants).
-- **MIDI (.mid)** : batterie sur le canal 10 (notes GM : grosse caisse 36, caisse claire 38, rim 37, charleston 42 et 46, ride 51, cloche 56, tom 45, claves 75), un canal par instrument de la mélodie
+- **MIDI (.mid)** : batterie sur le canal 10 (notes GM : grosse caisse 36, caisse claire 38, rim 37, charleston 42 et 46, ride 51, cloche 56, tom 45, claves 75 ;
+  un autre son choisi pour une piste prend sa note GM quand elle existe : clap 39, crash 49, congas 62-64, bongós 60-61, agogô 67-68, triangle 80-81…), un canal par instrument de la mélodie
   avec son programme GM le plus proche. Force 100 = normal, accent plus fort, fantôme plus faible ; le swing et les décalages de pistes sont inscrits dans les temps, l'humanisation non.
 - Les exports sont limités à 10 minutes. Sur un téléphone, évitez les très longs exports en pistes séparées (la mémoire est comptée).
 
@@ -391,10 +407,13 @@ app/
   style.css             la mise en forme
   offline.js            enregistrement du mode hors ligne
   keepalive.js          iPhone : son en mode silencieux, écran toujours allumé
-  audio/                synthés de batterie, moteur FM (fm-synth.js, avec fm-synth.test.js : « node app/fm-synth.test.js »),
+  audio/                synthés de batterie (drum-synths.js), moteur FM (fm-synth.js, avec fm-synth.test.js : « node app/fm-synth.test.js »),
                         catalogue des sons de chaque instrument (sound-lib.js, avec sound-lib.test.js), synthé soustractif (synth-voices.js),
-                        chargement local des sons
-  sounds/               piano, trompette, basse électrique (FluidR3_GM) et Bank/ : 23 échantillons légers de la banque TimGM6mb (environ 17 Mo en tout)
+                        chargement local des sons ; repris tels quels de Chord Scales : drum-synths.js, rock-synths.js (ampli, orgue,
+                        string machine, piano électrique), vpo-brass.js (Virtual Playing Orchestra), audio-config.js (clic du métronome) ;
+                        cs-voices.js branche ces sons sur les instruments de Beat it (chaînes de timbre de Chord Scales)
+  sounds/               FluidR3_GM/ et MusyngKite/ (piano, basses, guitares, accordéons, trompette), VPO/ (cuivres, violon, contrebasse)
+                        et Bank/ : 18 échantillons légers de la banque TimGM6mb (environ 30 Mo en tout)
   vendor/, fonts/, icons/, licenses/
 ```
 
@@ -402,17 +421,19 @@ Si vous ajoutez ou enlevez un fichier, mettez à jour la liste `SHELL_FILES` dan
 
 ### Ajouter un instrument ou un son
 
-- **Un son de plus pour un instrument** : une entrée dans la liste `VOICES` de `app/audio/sound-lib.js` (nom, sorte `bank`, `sf` ou `synth`, réglages de départ).
+- **Un son de plus pour un instrument** : une entrée dans la liste `VOICES` de `app/audio/sound-lib.js` (nom, sorte `bank`, `sf`, `vpo`, `cs` ou `synth`, réglages de départ ;
+  `tone` = chaîne de timbre de `app/audio/cs-voices.js`, `gain` = niveau).
   Pour un synthé, on y décrit forme d'onde, voix, filtre et enveloppe (`syn`) ; pour un échantillon, le nom du fichier de `app/sounds/Bank/`.
 - **Un instrument de plus** : une ligne dans `TIMBRES` de `app/audio-engine.js` (nom, couleur, décalage d'octaves), son entrée dans `VOICES`,
   puis `node app/sound-lib.test.js` vérifie que tout est cohérent.
 - **Échantillons** : un fichier `app/sounds/Bank/<nom>-<ton>.js` par note de référence (une note tous les 3 demi-tons suffit),
   à inscrire dans `LOCAL_BANK_NAMES` (`app/audio/local-soundfonts.js`) ; le mode hors ligne les récupère alors tout seul.
-- **Piano, basse, trompette** : fichiers MIDI.js (FluidR3_GM) dans `app/sounds/FluidR3_GM/`, listés dans `LOCAL_SOUNDFONT_INSTRUMENTS`.
+- **Piano, basses, guitares, accordéons, trompette** : fichiers MIDI.js (FluidR3_GM, MusyngKite) dans `app/sounds/`, listés dans `LOCAL_SOUNDFONT_INSTRUMENTS`.
+- **Cuivres, violon, contrebasse à l'archet** : fichiers Virtual Playing Orchestra dans `app/sounds/VPO/` (voir `LISEZMOI.txt`), listés dans `vpo-brass.js`.
 
 ## Licences
 
-Police Kalam (SIL OFL), échantillons MIDI.js Soundfonts (FluidR3_GM, MusyngKite) et
+Police Kalam (SIL OFL), échantillons MIDI.js Soundfonts (FluidR3_GM, MusyngKite), échantillons Virtual Playing Orchestra et
 soundfont-player : voir le dossier `app/licenses/`.
 
 **Attention, licence GPL-2** : les échantillons du dossier `app/sounds/Bank/` sont des notes enregistrées à partir de la banque de sons

@@ -1,15 +1,21 @@
 // audio-engine.js — son du Séquenceur pas à pas.
-//  - Percussions : les synthés de la batterie de Chord Scales (audio/drum-synths.js), jouées avec leur « runtime » audio.
+//  - Percussions : les synthés de la batterie de Chord Scales (audio/drum-synths.js, identique à celui de Chord Scales), jouées
+//    avec leur « runtime » audio ; chaque piste peut prendre un autre son de Chord Scales (rock, latines, brésiliennes…).
 //  - Mélodie : chaque note peut avoir son instrument, et chaque instrument plusieurs sons possibles (audio/sound-lib.js) :
-//      · échantillons soundfont-player (piano, basse, trompette ; fichiers dans app/sounds/, voir audio/local-soundfonts.js),
-//      · échantillons « maison » (orgue, guitare, cordes, flûte… ; app/sounds/Bank/), une note tous les 3 demi-tons,
+//      · échantillons soundfont-player (piano, basses, guitares, accordéons ; fichiers dans app/sounds/, voir audio/local-soundfonts.js),
+//      · échantillons Virtual Playing Orchestra (cuivres, violon, contrebasse à l'archet ; app/sounds/VPO/, audio/vpo-brass.js),
+//      · instruments synthétisés de Chord Scales (orgue à tirettes, string machine, piano électrique ; audio/rock-synths.js),
+//      · échantillons « maison » (orgue d'église, guitare acier, cordes, flûte… ; app/sounds/Bank/), une note tous les 3 demi-tons,
 //        les notes intermédiaires sont obtenues en changeant la vitesse de lecture,
 //      · synthé soustractif (audio/synth-voices.js), calculé en direct,
 //      · patch FM à 6 opérateurs (audio/fm-synth.js), calculé note par note puis rejoué comme un petit échantillon.
 //    Un petit synthé joue de secours tant qu'un échantillon charge ou si son fichier est introuvable.
 //  - Chaque instrument a sa chaîne de sortie réglable (éditeur de son) : saturation, filtre, chorus, delay, panoramique,
-//    volume, vibrato, envoi de réverbération.
-// Chargé après soundfont-player, local-soundfonts.js, drum-synths.js, fm-synth.js, sound-lib.js et synth-voices.js.
+//    volume, vibrato, envoi de réverbération. Les sons repris de Chord Scales y ajoutent, en tête, la chaîne de timbre de
+//    Chord Scales (égaliseur, ampli, cabine Leslie… : audio/cs-voices.js).
+//  - Clic du métronome : l'enregistrement du métronome mécanique de Chord Scales (audio/audio-config.js).
+// Chargé après soundfont-player, local-soundfonts.js, audio-config.js, drum-synths.js, rock-synths.js, vpo-brass.js,
+// cs-voices.js, fm-synth.js, sound-lib.js et synth-voices.js.
 // Aucun accès au DOM (hormis l'ajout d'une balise <script> pour lire un fichier d'échantillons).
 
 const SeqAudio = (() => {
@@ -28,6 +34,8 @@ const SeqAudio = (() => {
         bass:      { label: 'Basse',          color: '#3b82f6', shift: -2 },
         synthbass: { label: 'Basse synthé',   color: '#f472b6', shift: -2 },
         trumpet:   { label: 'Trompette',      color: '#fbbf24', shift: 0 },
+        brass:     { label: 'Cuivres',        color: '#a16207', shift: -1 },
+        accordion: { label: 'Accordéon',      color: '#0891b2', shift: 0 },
         flute:     { label: 'Flûte',          color: '#2dd4bf', shift: 0 },
         clarinet:  { label: 'Clarinette',     color: '#a3e635', shift: 0 },
         marimba:   { label: 'Marimba',        color: '#22c55e', shift: 0 },
@@ -51,6 +59,8 @@ const SeqAudio = (() => {
     const route = { d: {}, m: {} };                     // aiguillage : piste / instrument → passe par les effets (défaut : oui)
     const routed = (kind, k) => route[kind][k] !== false;
     const trackGain = {}, nodes = [], players = {}, ins = {}, insOn = {};
+    const vpos = {};                                  // échantillons Virtual Playing Orchestra chargés : nom → { state, inst, promise }
+    const synths = {};                                // instruments synthétisés de Chord Scales : « instrument|son » → instrument
     const banks = opts.banks || {};                   // échantillons « maison » chargés : fichier → { state, keys, buf, promise }
     const sounds = Object.assign({}, opts.sounds), rev = {};                      // son (voir sound-lib.js) et numéro de version de chaque instrument
     const fmCache = new Map();                        // notes FM déjà calculées : clé → tampon (le plus ancien en tête)
@@ -58,7 +68,7 @@ const SeqAudio = (() => {
     const FM_CACHE_MAX = 9e6;                         // échantillons gardés en mémoire (≈ 36 Mo)
     const ov = opts.vols || {};
     const vols = { track: Object.assign({}, ov.track), drum: ov.drum != null ? ov.drum : 0.8, mel: ov.mel != null ? ov.mel : 0.7 };
-    let lastOpen = null, timbre = 'piano', voices = null, statusFn = () => {};
+    let lastOpen = null, timbre = 'piano', voices = null, statusFn = () => {}, tier = 0;
     const wanted = new Set(opts.offline ? [] : ['piano']);       // instruments dont la page a besoin (leurs échantillons sont chargés dès que le son démarre)
 
     const soundOf = (k) => sounds[k] || (sounds[k] = Lib.defaultSound(k));
@@ -251,6 +261,7 @@ const SeqAudio = (() => {
             buildReverb();
             const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
             rt = { ctx, tier: cores <= 2 ? 1 : 0, nodes, noise: () => noiseBuf, curve: () => satCurve, reverb: () => reverbIn };
+            tier = rt.tier;
             voices = createSynthVoices({ ctx, nodes, noise: () => noiseBuf, lib: Lib });
             if (!opts.offline) wanted.add(timbre);
             wanted.forEach(loadVoice);
@@ -313,14 +324,15 @@ const SeqAudio = (() => {
         if (nodes.length > 1500) nodes.splice(0, nodes.length - 700);
     }
 
-    // trackId : piste de la grille ; drum : nom du coup dans drum-synths.js (kick, snare, rim, hat, ohat, ride, bell, tom2, clave…)
+    // trackId : piste de la grille ; drum : nom du coup dans drum-synths.js (kick, snare, rim, hat, ohat, ride, bell, tom2, clave…,
+    // ou un autre son choisi pour la piste : rkick, cajonb, conga1, agogoh… — voir DRUM_SOUNDS dans sequencer.js)
     // vel : force du coup (0,9 par défaut) ; fx : verrous du pas (voir fxInput), ou rien
     function playDrum(trackId, drum, when, vel, fx) {
         if (!ctx) return;
         const v = vel == null ? 0.9 : vel;
         let dest = trackNode(trackId);
         if (fx) dest = fxInput(dest, fx);
-        if (drum === 'hat' || drum === 'ohat') chokeOpen(when);
+        if (drum === 'hat' || drum === 'ohat' || drum === 'pedal') chokeOpen(when);
         if (drum === 'ohat') {
             const g = ctx.createGain();
             g.connect(dest);
@@ -335,6 +347,7 @@ const SeqAudio = (() => {
     /* ---------- Mélodie : la chaîne de chaque instrument ---------- */
     // Chaque instrument passe par sa propre chaîne avant la mélodie :
     //   entrée (couper / isoler : M et S coupent aussi les notes déjà parties, comme une nappe tenue)
+    //   → chaîne de timbre de Chord Scales (sons repris de Chord Scales seulement, voir applyTone)
     //   → saturation → filtre passe-bas → ┬ direct ────────────────┐
     //                                    ├ chorus (deux retards qui ondulent, étalés à gauche et à droite) ┤→ panoramique → volume → mélodie
     //                                    └ delay (retard + répétitions) ┘                                    └→ envoi de réverbération
@@ -355,7 +368,8 @@ const SeqAudio = (() => {
         c.dly = ctx.createDelay(1.5);
         c.fb = ctx.createGain();
         c.wet = ctx.createGain();
-        c.inp.connect(c.pre); c.pre.connect(c.shaper); c.shaper.connect(c.post); c.post.connect(c.lp);
+        c.inp.connect(c.pre); c.pre.connect(c.shaper);
+        c.tone = null; c.toneKey = ''; c.shaper.connect(c.post); c.post.connect(c.lp);
         c.lp.connect(c.mix);
         c.lp.connect(c.dly); c.dly.connect(c.wet); c.wet.connect(c.mix);
         c.dly.connect(c.fb); c.fb.connect(c.dly);
@@ -384,7 +398,23 @@ const SeqAudio = (() => {
         c.rev = ctx.createGain();
         c.vol.connect(c.rev); c.rev.connect(melRev);
         applyOut(k, true);
+        applyTone(k);
         return c;
+    }
+    // Chaîne de timbre de Chord Scales (égaliseur et compresseur, ampli de guitare, cabine Leslie…) entre l'entrée de
+    // l'instrument et ses réglages ; refaite quand l'instrument change de son. Les notes déjà parties la traversent encore.
+    function applyTone(k) {
+        const c = ins[k];
+        if (!c || typeof CsVoices === 'undefined') return;
+        const v = voiceOf(k), key = (v.tone || '') + '|' + (v.amp || '');
+        if (key === c.toneKey) return;
+        c.toneKey = key;
+        const old = c.tone;
+        const t = v.tone ? CsVoices.buildTone(ctx, v.tone, c.pre, { tier, ampTone: v.amp }) : null;
+        try { c.inp.disconnect(); } catch (e) { /* ignoré */ }
+        c.inp.connect(t ? t.input : c.pre);
+        c.tone = t;
+        if (old) setTimeout(() => old.dispose(), 4000);           // on laisse s'éteindre les notes qui la traversent
     }
     const insNode = (k) => insChain(k).inp;
     function setInstrumentAudible(k, on) {
@@ -430,6 +460,7 @@ const SeqAudio = (() => {
         }
         if (ctx) {
             applyOut(k, false);
+            applyTone(k);
             if (wanted.has(k)) loadVoice(k);
             trimBanks();
         }
@@ -463,8 +494,7 @@ const SeqAudio = (() => {
         const loading = [], failed = [];
         Object.keys(TIMBRES).forEach((k) => {
             if (!wanted.has(k)) return;
-            const v = voiceOf(k);
-            const st = v.kind === 'sf' ? (players[k] && players[k].state) : v.kind === 'bank' ? (banks[v.file] && banks[v.file].state) : null;
+            const st = stateOf(k);
             if (st === 'loading') loading.push(TIMBRES[k].label);
             else if (st === 'failed') failed.push(TIMBRES[k].label);
         });
@@ -473,18 +503,66 @@ const SeqAudio = (() => {
         else statusFn('');
     }
 
-    function loadTimbre(key) {                                    // échantillons soundfont-player (piano, basse, trompette)
-        const v = voiceOf(key);
-        if (v.kind !== 'sf' || !ctx) return Promise.resolve();
-        const p = players[key] || (players[key] = { state: 'idle' });
+    // Échantillons soundfont-player : un lecteur par fichier (bank/nom), partagé par les instruments et les sons qui s'en servent
+    // (Nylon, Flamenca, Violão… jouent le même échantillon dans des chaînes de timbre différentes).
+    const sfKey = (bank, name) => bank + '/' + name;
+    function loadSf(bank, name) {
+        if (!ctx) return Promise.resolve();
+        const id = sfKey(bank, name);
+        const p = players[id] || (players[id] = { state: 'idle' });
         if (p.state === 'loading' || p.state === 'ready' || p.state === 'failed') return p.promise || Promise.resolve();
         if (typeof Soundfont === 'undefined') { p.state = 'failed'; refreshStatus(); return Promise.resolve(); }
         p.state = 'loading';
         refreshStatus();
-        p.promise = Soundfont.instrument(ctx, v.sf, { soundfont: v.bank, format: 'mp3', destination: melBus })
+        p.promise = Soundfont.instrument(ctx, name, { soundfont: bank, format: 'mp3', destination: melBus })
             .then((inst) => { p.inst = inst; p.state = 'ready'; refreshStatus(); })
             .catch(() => { p.state = 'failed'; refreshStatus(); });
         return p.promise;
+    }
+    function loadTimbre(key) {                                    // échantillons soundfont-player de l'instrument
+        const v = voiceOf(key);
+        if (v.kind !== 'sf' || !ctx) return Promise.resolve();
+        return loadSf(v.bank, v.sf);
+    }
+    // Échantillons Virtual Playing Orchestra (vpo-brass.js) ; si le fichier manque, l'échantillon de secours (sfb) prend le relais.
+    function loadVpo(name) {
+        if (!ctx) return Promise.resolve();
+        const p = vpos[name] || (vpos[name] = { state: 'idle' });
+        if (p.state !== 'idle') return p.promise || Promise.resolve();
+        if (typeof vpoLoadBrass !== 'function') { p.state = 'failed'; return Promise.resolve(); }
+        p.state = 'loading';
+        refreshStatus();
+        p.promise = vpoLoadBrass(ctx, name, { destination: melBus })
+            .then((inst) => { p.inst = inst; p.state = 'ready'; })
+            .catch(() => { p.state = 'failed'; })
+            .then(refreshStatus);
+        return p.promise;
+    }
+    function loadVpoVoice(v) {
+        const all = [loadVpo(v.vpo)];
+        if (v.short) all.push(loadVpo(v.short));
+        return Promise.all(all).then(() => {
+            if (vpos[v.vpo].state === 'failed' && v.sfb) return loadSf(v.sfb[1], v.sfb[0]);
+            return null;
+        });
+    }
+    // État du chargement du son d'un instrument (« idle » / « loading » / « ready » / « failed »)
+    function stateOf(k) {
+        const v = voiceOf(k);
+        if (v.kind === 'sf') return (players[sfKey(v.bank, v.sf)] && players[sfKey(v.bank, v.sf)].state) || 'idle';
+        if (v.kind === 'bank') return (banks[v.file] && banks[v.file].state) || 'idle';
+        if (v.kind === 'vpo') {
+            const p = vpos[v.vpo], st = (p && p.state) || 'idle';
+            if (st === 'failed' && v.sfb) { const f = players[sfKey(v.sfb[1], v.sfb[0])]; return (f && f.state) || 'loading'; }
+            return st;
+        }
+        return 'ready';
+    }
+    // Instrument synthétisé de Chord Scales (orgue, string machine, piano électrique) : créé une fois par instrument et par son
+    function synthOf(k, v) {
+        const id = k + '|' + v.id;
+        if (!synths[id] && typeof CsVoices !== 'undefined') synths[id] = CsVoices.createSynth(ctx, v.make, { tier, reg: v.reg });
+        return synths[id] || null;
     }
 
     // Un fichier d'échantillons « maison » est un script qui dépose { meta, notes: { "48": "data:audio/mpeg;base64,…", … } }
@@ -555,6 +633,7 @@ const SeqAudio = (() => {
     function loadVoice(k) {
         const v = voiceOf(k);
         if (v.kind === 'sf') return loadTimbre(k);
+        if (v.kind === 'vpo') return loadVpoVoice(v);
         if (v.kind === 'bank') return loadBank(v.file);
         return Promise.resolve();
     }
@@ -655,16 +734,55 @@ const SeqAudio = (() => {
         const snd = soundOf(k), v = Lib.voice(k, snd.voice), c = insChain(k);
         const o = legato ? Object.assign({}, snd.out, { att: Math.min(snd.out.att, 30) }) : snd.out;
         const out = fx ? fxInput(c.inp, fx) : c.inp;
-        const tr = trim == null ? 1 : trim, tune = o.tune || 0, level = vel * tr;
+        const tr = trim == null ? 1 : trim, tune = o.tune || 0, level = vel * tr * (v.gain || 1);
+        const hold = Math.max(dur, v.hold || 0);
         let played = false;
+        // Lecture par un instrument de soundfont-player : deux jeux d'anches désaccordés pour les accordéons (v.reeds).
+        // soundfont-player envoie toutes ses notes vers la sortie fixée au chargement (option `destination` ignorée note par
+        // note) : on rebranche chaque note sur la chaîne de son instrument, sinon elle échapperait à l'éditeur de son, au
+        // volume, à couper / isoler et aux verrous du pas.
+        const sfPlay = (p, sv) => {
+            const adsr = [Lib.attSec(o.att), 0.1, 0.9, Lib.relSec(o.rel)];
+            const reeds = sv.reeds || [0], g = reeds.length > 1 ? 0.7 : 1;
+            reeds.forEach((rc, i) => {
+                const opt = { duration: hold, gain: level * g, adsr };
+                const cents = tune + rc + (reeds.length > 1 ? (Math.random() - 0.5) * 3 : 0);
+                if (cents) opt.cents = cents;
+                const n = p.inst.play(Theory.midiName(midi), when + i * 0.002, opt);
+                if (n && typeof n.disconnect === 'function') { n.disconnect(); n.connect(out); }
+            });
+        };
         if (v.kind === 'sf') {
-            const p = players[k];
+            const p = players[sfKey(v.bank, v.sf)];
             if (p && p.state === 'ready') {
-                const opt = { duration: dur, gain: level, destination: out, adsr: [Lib.attSec(o.att), 0.1, 0.9, Lib.relSec(o.rel)] };
-                if (tune) opt.cents = tune;
-                try { p.inst.play(Theory.midiName(midi), when, opt); played = true; } catch (e) { /* on retombe sur le synthé */ }
+                try { sfPlay(p, v); played = true; } catch (e) { /* on retombe sur le synthé */ }
             } else if (!p || p.state === 'idle') {
                 want([k]);
+            }
+        } else if (v.kind === 'vpo') {
+            // notes courtes : échantillon dédié s'il existe (tuba staccato, violon spiccato)
+            const shortOne = v.short && dur <= (v.shortMax || 0.25) && vpos[v.short] && vpos[v.short].state === 'ready';
+            const p = vpos[shortOne ? v.short : v.vpo];
+            if (p && p.state === 'ready') {
+                const att = Lib.attSec(o.att), rel = Lib.relSec(o.rel), env = v.env || [0.1, 0.9];
+                const opt = { duration: dur, gain: level, destination: out, attack: shortOne ? Math.min(att, 0.012) : att,
+                    decay: shortOne ? 0.07 : env[0], sustain: shortOne ? 0.45 : env[1], release: shortOne ? Math.min(rel, 0.08) : rel };
+                if (tune) opt.cents = tune;
+                if (v.xfade && !shortOne) { opt.xfade = true; if (dur >= 0.7) opt.swell = 0.8; }
+                if (legato && v.xfade && !shortOne) opt.offset = 0.1;            // note liée : sans nouvelle attaque d'archet
+                try { const h = p.inst.play(Theory.midiName(midi), when, opt); if (h) nodes.push(h); played = true; } catch (e) { /* synthé de secours */ }
+            } else if (p && p.state === 'failed' && v.sfb) {
+                const f = players[sfKey(v.sfb[1], v.sfb[0])];
+                if (f && f.state === 'ready') { try { sfPlay(f, {}); played = true; } catch (e) { /* synthé de secours */ } }
+            } else if (!p || p.state === 'idle') {
+                want([k]);
+            }
+        } else if (v.kind === 'cs') {
+            const inst = synthOf(k, v);
+            if (inst) {
+                const opt = { duration: dur, gain: level, attack: Lib.attSec(o.att), release: Lib.relSec(o.rel) };
+                if (tune) opt.cents = tune;
+                try { const h = inst.play(Theory.midiName(midi), when, out, opt); if (h) nodes.push(h); played = true; } catch (e) { /* synthé de secours */ }
             }
         } else if (v.kind === 'bank') {
             const b = banks[v.file];
@@ -707,9 +825,14 @@ const SeqAudio = (() => {
         prune();
     }
 
-    // Clic de métronome : un petit « tic » (plus aigu sur le premier temps), directement sur la sortie générale
+    // Clic de métronome : l'enregistrement du métronome mécanique de Chord Scales (premier temps plus fort et plus aigu),
+    // directement sur la sortie générale ; petit « tic » synthétique si l'échantillon manque.
     function click(when, accent) {
         if (!ctx) return;
+        if (typeof CsVoices !== 'undefined') {
+            const src = CsVoices.playClick(ctx, master, when, accent, 0.55);    // le clic ne passe pas par les effets en direct
+            if (src) { nodes.push(src); return; }
+        }
         const o = ctx.createOscillator(), g = ctx.createGain();
         o.type = 'sine';
         o.frequency.value = accent ? 1760 : 1175;
@@ -754,12 +877,7 @@ const SeqAudio = (() => {
         TIMBRES, init, now, get, playDrum, playNote, click, setTimbre, want, setInstrumentAudible, setSound, setTrackVolume, setDrumVolume, setMelodyVolume, stopAll,
         setLiveFx, setEchoTime, setLiveTempo, setFxRoute,
         // Pour l'éditeur : ce qui charge encore (« idle » / « loading » / « ready » / « failed »), pour un instrument
-        loadState(k) {
-            const v = voiceOf(k);
-            if (v.kind === 'sf') return (players[k] && players[k].state) || 'idle';
-            if (v.kind === 'bank') return (banks[v.file] && banks[v.file].state) || 'idle';
-            return 'ready';
-        },
+        loadState: stateOf,
         onStatus(fn) { statusFn = fn || (() => {}); }
     };
     }

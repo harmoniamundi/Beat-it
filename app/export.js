@@ -159,7 +159,11 @@ const Exporter = (() => {
 
     /* ---------- MIDI ---------- */
     const GM_DRUM = { kick: 36, snare: 38, rim: 37, hat: 42, ohat: 46, ride: 51, bell: 56, tom: 45, clave: 75 };
-    const GM_PROG = { piano: 0, organ: 18, guitar: 24, strings: 48, bass: 33, synthbass: 38, trumpet: 56, flute: 73, clarinet: 71, marimba: 12, vibes: 11, bells: 14, synth: 80, chip: 81, pad: 89 };
+    // Autres sons d'une piste (percussions de Chord Scales) qui ont leur note General MIDI ; les autres gardent celle de la piste
+    const GM_DRUM_SOUND = { rkick: 36, bdrum: 35, rsnare: 38, clap: 39, pedal: 44, tom1: 48, tom2: 45, tom3: 41, rtom1: 50, rtom2: 47, rtom3: 43, rtom4: 41,
+        crash: 49, clash: 57, shaker: 70, ganza: 70, tmb: 54, tmbs: 54, guiro: 74, guirot: 73, tri: 81, trim: 80, agogoh: 67, agogol: 68,
+        conga1: 62, conga2: 64, slap: 63, bongoh: 60, bongol: 61, latigo: 75 };
+    const GM_PROG = { piano: 0, organ: 18, guitar: 24, strings: 48, bass: 33, synthbass: 38, trumpet: 56, brass: 57, accordion: 21, flute: 73, clarinet: 71, marimba: 12, vibes: 11, bells: 14, synth: 80, chip: 81, pad: 89 };
     function vlq(n) {
         const out = [n & 127];
         while ((n >>= 7)) out.unshift((n & 127) | 128);
@@ -186,7 +190,7 @@ const Exporter = (() => {
         ], 'Séquenceur pas à pas'));
         const drums = [];
         rec.events.filter(e => e.k === 'd').forEach(e => {
-            const note = GM_DRUM[e.track] || 38, t = tick(e.when);
+            const note = GM_DRUM_SOUND[e.drum] || GM_DRUM[e.track] || 38, t = tick(e.when);
             drums.push({ t, o: 2, b: [0x99, note, vel(e.vel)] }, { t: t + 60, o: 0, b: [0x89, note, 0] });
         });
         if (drums.length) tracks.push(midiTrack(drums, 'Batterie'));

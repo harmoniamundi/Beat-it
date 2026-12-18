@@ -6,16 +6,28 @@ const vm = require('vm');
 const { FMSynth: FM } = require('./audio/fm-synth.js');
 const { SoundLib: Lib } = require('./audio/sound-lib.js');
 const sf = require('./audio/local-soundfonts.js');
+const { AMP_TONES, ORGAN_REGISTRATIONS } = require('./audio/rock-synths.js');
+const { VPO_ALL_FILES } = require('./audio/vpo-brass.js');
+global.VPO_TONE_LOWPASS = require('./audio/vpo-brass.js').VPO_TONE_LOWPASS;
+const { CsVoices } = require('./audio/cs-voices.js');
 
 const slots = Lib.slots();
-assert.strictEqual(slots.length, 15, '15 instruments');
+assert.strictEqual(slots.length, 17, '17 instruments');
 
 // Chaque instrument : des sons aux identifiants uniques, de sorte connue, avec leurs réglages dans les bornes
 slots.forEach((slot) => {
     const list = Lib.voiceList(slot), ids = list.map((v) => v.id);
     assert.strictEqual(new Set(ids).size, ids.length, slot + ' : identifiants en double');
     list.forEach((v) => {
-        assert.ok(['sf', 'bank', 'synth', 'fm'].includes(v.kind), slot + '/' + v.id + ' : sorte inconnue');
+        assert.ok(['sf', 'vpo', 'cs', 'bank', 'synth', 'fm'].includes(v.kind), slot + '/' + v.id + ' : sorte inconnue');
+        if (v.tone) assert.ok(CsVoices.TONES[v.tone], slot + '/' + v.id + ' : chaîne de timbre inconnue « ' + v.tone + ' »');
+        if (v.amp) { assert.strictEqual(v.tone, 'amp'); assert.ok(AMP_TONES[v.amp], slot + '/' + v.id + ' : son d\'ampli inconnu'); }
+        if (v.kind === 'vpo') [v.vpo].concat(v.short ? [v.short] : []).forEach((n) => assert.ok(VPO_ALL_FILES.includes('app/sounds/VPO/' + n + '.js'), slot + '/' + v.id + ' : fichier VPO inconnu ' + n));
+        if (v.kind === 'cs') {
+            assert.ok(['organ', 'strings', 'epiano'].includes(v.make), slot + '/' + v.id + ' : instrument synthétisé inconnu');
+            if (v.make === 'organ') assert.ok(ORGAN_REGISTRATIONS[v.reg], slot + '/' + v.id + ' : registration inconnue');
+        }
+        if (v.gain !== undefined) assert.ok(v.gain > 0 && v.gain < 10, slot + '/' + v.id + ' : niveau à régler');
         assert.ok(v.label && typeof v.label === 'string', slot + '/' + v.id + ' : nom manquant');
         Object.keys(v.out || {}).forEach((k) => {
             assert.ok(Lib.OUT[k], slot + '/' + v.id + ' : réglage inconnu « ' + k + ' »');
@@ -36,9 +48,22 @@ slots.forEach((slot) => {
     });
     assert.deepStrictEqual(Lib.defaultSound(slot), Lib.withVoice(slot, null, Lib.defaultVoiceId(slot)));
 });
-// les 12 instruments qui avaient un patch FM peuvent y revenir ; piano, basse et trompette non
+// les 12 instruments qui avaient un patch FM peuvent y revenir ; piano, basse, trompette, cuivres et accordéon non
 slots.forEach((slot) => assert.strictEqual(Lib.voiceList(slot).some((v) => v.id === 'fm'), !!FM.FACTORY[slot], slot));
-['piano', 'bass', 'trumpet'].forEach((k) => assert.strictEqual(Lib.voiceList(k)[0].kind, 'sf', k));
+['piano', 'bass'].forEach((k) => assert.strictEqual(Lib.voiceList(k)[0].kind, 'sf', k));
+['trumpet', 'brass'].forEach((k) => assert.strictEqual(Lib.voiceList(k)[0].kind, 'vpo', k));
+// Sons qui existaient dans Beat it ET dans Chord Scales : on garde l'identifiant (les sauvegardes restent valables), avec le son de Chord Scales
+[['organ', 'drawbar', 'cs'], ['organ', 'rock', 'cs'], ['guitar', 'nylon', 'sf'], ['guitar', 'clean', 'sf'], ['strings', 'violin', 'vpo'], ['trumpet', 'trumpet', 'vpo']]
+    .forEach(([slot, id, kind]) => { const v = Lib.voice(slot, id); assert.strictEqual(v.id, id, slot + '/' + id); assert.strictEqual(v.kind, kind, slot + '/' + id); });
+
+// Échantillons soundfont-player et VPO : la liste de local-soundfonts.js couvre tous les sons, et chaque fichier existe
+Lib.sfFiles().forEach(([bank, name]) => {
+    assert.ok(sf.LOCAL_SOUNDFONT_INSTRUMENTS.some(([b, n]) => b === bank && n === name), bank + '/' + name + ' absent de local-soundfonts.js');
+    assert.ok(fs.existsSync(path.join(__dirname, 'sounds', bank, name + '-mp3.js')), 'fichier manquant : ' + bank + '/' + name);
+});
+sf.LOCAL_SOUNDFONT_INSTRUMENTS.forEach(([bank, name]) => assert.ok(Lib.sfFiles().some(([b, n]) => b === bank && n === name), bank + '/' + name + ' : plus aucun son ne s\'en sert'));
+Lib.vpoFiles().forEach((n) => assert.ok(fs.existsSync(path.join(__dirname, 'sounds', 'VPO', n + '.js')), 'fichier VPO manquant : ' + n));
+VPO_ALL_FILES.forEach((f) => assert.ok(fs.existsSync(path.join(__dirname, '..', f)), 'fichier VPO manquant : ' + f));
 
 // Fichiers d'échantillons : la liste de local-soundfonts.js = celle de SoundLib, et chaque fichier existe et se lit
 assert.deepStrictEqual(sf.LOCAL_BANK_NAMES.slice().sort(), Lib.bankFiles().slice().sort(), 'local-soundfonts.js et sound-lib.js ne parlent pas des mêmes fichiers');
@@ -100,5 +125,6 @@ assert.strictEqual(Lib.cleanSound('guitar', JSON.parse(JSON.stringify(oldTouched
 // Quels curseurs pour quelle sorte de son
 assert.strictEqual(Lib.applies('sf', 'vib'), false); assert.strictEqual(Lib.applies('bank', 'vib'), true);
 assert.strictEqual(Lib.applies('fm', 'att'), false); assert.strictEqual(Lib.applies('synth', 'att'), true);
+assert.strictEqual(Lib.applies('vpo', 'vib'), false); assert.strictEqual(Lib.applies('cs', 'att'), true);
 
 console.log('OK : sound-lib.test.js');

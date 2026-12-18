@@ -431,7 +431,7 @@ const SoundEditor = (() => {
     }
 
     /* ---------- Choix du son ---------- */
-    const KIND_LABEL = { sf: 'Échantillon', bank: 'Échantillon', synth: 'Synthé', fm: 'FM · DX7' };
+    const KIND_LABEL = { sf: 'Échantillon', vpo: 'Échantillon', bank: 'Échantillon', cs: 'Synthé', synth: 'Synthé', fm: 'FM · DX7' };
     function pickVoice(id) {
         if (id === snd().voice) { touch(); return; }
         undoSnap = FM.clone(snd());
@@ -459,7 +459,8 @@ const SoundEditor = (() => {
         c.append(h('p', 'sed-note', k === 'fm'
             ? 'Synthèse FM à 6 opérateurs, façon DX7 : tous les réglages sont dans « Réglages avancés » plus bas.'
             : k === 'synth' ? 'Synthétiseur calculé par l\'appareil. Les réglages de forme d\'onde, de filtre et de voix sont dans « Réglages avancés ».'
-                : 'Enregistrement d\'un vrai instrument. Touchez un autre son pour l\'essayer : les curseurs ci-dessous s\'adaptent.'));
+                : k === 'cs' ? 'Instrument synthétisé repris de Chord Scales (orgue à tirettes et cabine Leslie, string machine, piano électrique). Touchez un autre son pour l\'essayer.'
+                    : 'Enregistrement d\'un vrai instrument. Touchez un autre son pour l\'essayer : les curseurs ci-dessous s\'adaptent.'));
         return c;
     }
 
