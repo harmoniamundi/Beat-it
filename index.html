@@ -125,8 +125,8 @@
                         <button type="button" data-v="repeat" aria-pressed="false" title="Chaque case rejoue la note">Répétition</button>
                     </div>
                     <p class="hint">Quand un même degré est posé sur plusieurs cases de suite avec le même instrument : une seule note qui dure, ou la note rejouée à chaque case. (Lecture avant ou arrière ; les autres sens répètent toujours.)</p>
-                    <label class="chk"><input id="tieWrap" type="checkbox" checked> Relier la fin et le début de la boucle</label>
-                    <p class="hint">Pour les notes tenues : une note qui va jusqu'à la fin de la boucle et qui recommence au début reste un seul son continu, au lieu d'être rejouée.</p>
+                    <label class="chk"><input id="tieWrap" type="checkbox" checked> Relier les notes d'une mesure à la suivante</label>
+                    <p class="hint">Une note tenue jusqu'à la dernière case, et reprise à la première case de la mesure suivante (même ligne, même instrument), sonne d'un seul tenant au lieu d'être rejouée. Vaut pour la boucle et, en mode Chanson, d'un pattern au suivant (un trait vert relie alors les deux étapes).</p>
                 </div>
 
                 <div class="block">
@@ -198,9 +198,6 @@
                         <div class="fx">
                             <span class="lbl">Mesures</span>
                             <div id="songRep" class="seg" role="group" aria-label="Nombre de mesures"></div>
-                        </div>
-                        <div class="fx">
-                            <button type="button" id="songLink" class="btn-sm btn-toggle" aria-pressed="false" title="Une note tenue jusqu'à la fin de cette étape continue sans nouvelle attaque si l'étape suivante commence par la même note (même degré, même instrument)">Lier à l'étape suivante</button>
                         </div>
                         <div class="song-tools">
                             <button type="button" id="songLeft" class="btn-sm" aria-label="Avancer cette étape">←</button>

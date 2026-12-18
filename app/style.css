@@ -737,7 +737,6 @@ body.proj-open { overflow: hidden; }
 .song-edit { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem; border-radius: 0.5rem; background: var(--c-inset); border: 1px solid var(--c-line); max-width: 28rem; }
 .song-edit .seg { background: var(--c-bg, #1c1c1e); }
 .song-tools { display: flex; gap: 0.4rem; }
-#songLink { align-self: flex-start; }
 
 /* ===== Faux plein écran : seulement les grilles (les deux, la batterie ou la mélodie) =====
    body[data-fs] = 'all' | 'drum' | 'mel'. La hauteur des cases est ajustée par le script pour remplir l'écran. */

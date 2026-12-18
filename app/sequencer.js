@@ -229,7 +229,7 @@ function parseInto(s) {
     if (Array.isArray(s.song)) {
         state.song = s.song.slice(0, SONG_MAX)
             .filter(e => e && Number.isFinite(e.p) && e.p >= 0 && e.p < NPAT)
-            .map(e => Object.assign({ p: Math.round(e.p), r: SONG_REPS.indexOf(e.r) !== -1 ? e.r : 1 }, e.t ? { t: true } : {}));
+            .map(e => ({ p: Math.round(e.p), r: SONG_REPS.indexOf(e.r) !== -1 ? e.r : 1 }));
     }
     if (s.hum && typeof s.hum === 'object') {
         if (Number.isFinite(s.hum.t)) state.hum.t = clamp(Math.round(s.hum.t), 0, 100);
@@ -392,7 +392,7 @@ const WRAP_OVERLAP = 0.05;
 
 // Notes de la mélodie jouées au pas `s` ; renvoie vrai si au moins une note part.
 // left : nombre de pas qu'il reste avant de quitter le pattern en mode Chanson (rien ailleurs : la boucle revient toujours).
-// np : pattern de l'étape suivante quand l'étape en cours lui est liée (mode Chanson, « Lier à la suivante »), sinon null.
+// np : en mode Chanson, pattern de l'étape suivante (null ailleurs).
 function playMelodyStep(s, L, e, when, d, p, left, np) {
     const dir = p.dir[MEL], hold = (dir === 'fwd' || dir === 'bwd') && state.same !== 'repeat', sgn = dir === 'bwd' ? -1 : 1;
     const rat = (e && e.rat) || 1, vol = e && e.vol != null ? e.vol / 100 : 1, fx = fxOf(e), shift = 12 * ((e && e.oct) || 0);
@@ -425,9 +425,9 @@ function playMelodyStep(s, L, e, when, d, p, left, np) {
                         len += h;
                         wrapCarry[key] = { until: when + len * d, full: false };
                     }
-                } else if (np && left != null && s + sgn * (len - 1) === last && len >= left) {
-                    // dernière note de l'étape, qui va jusqu'au bout, et l'étape est liée à la suivante : si le pattern suivant
-                    // commence par la même note (même degré, même instrument), on la prolonge d'une seule traite
+                } else if (state.tie && np && left != null && s + sgn * (len - 1) === last && len >= left) {
+                    // dernière note de l'étape, qui va jusqu'au bout : si le pattern de l'étape suivante commence par la même note
+                    // (même degré, même instrument), on la prolonge d'une seule traite, comme d'une boucle à l'autre
                     const nL = effLen(MEL, np), nd = np.dir[MEL], ns = nd === 'bwd' ? -1 : 1, nFirst = ns > 0 ? 0 : nL - 1;
                     if ((nd === 'fwd' || nd === 'bwd') && stackHas(r, nFirst, ins, np)) {
                         let h = 0;
@@ -460,8 +460,8 @@ function resolveTick(t, g) {
     if (g.i >= S.length) g.i = 0;
     let len = S[g.i].r * state.div;
     while (t - g.start >= len) { g.start += len; g.i = (g.i + 1) % S.length; len = S[g.i].r * state.div; }
-    // link : l'étape est liée à la suivante (une note tenue jusqu'au bout continue dans le pattern de l'étape suivante, sans nouvelle attaque)
-    const link = S[g.i].t ? S[(g.i + 1) % S.length].p : -1;
+    // link : pattern de l'étape suivante (une note tenue jusqu'au bout de l'étape continue dans ce pattern s'il commence par la même note)
+    const link = S[(g.i + 1) % S.length].p;
     return { pi: S[g.i].p, n: t - g.start, si: g.i, left: len - (t - g.start), link };
 }
 
@@ -1994,6 +1994,7 @@ function commitHistory() {
     }
     updateHistUI();
     refreshPatHas();
+    refreshSongTies();
 }
 function save() {
     clearTimeout(saveT);
@@ -2146,10 +2147,11 @@ function renderSong() {
     songListEl.textContent = '';
     if (songSel >= state.song.length) songSel = -1;
     state.song.forEach((e, i) => {
-        const c = el('button', 'song-chip' + (i === songSel ? ' chosen' : '') + (e.t ? ' linked' : ''), PAT_NAMES[e.p] + (e.r > 1 ? ' ×' + e.r : ''));
+        const lk = songTie(i);
+        const c = el('button', 'song-chip' + (i === songSel ? ' chosen' : '') + (lk ? ' linked' : ''), PAT_NAMES[e.p] + (e.r > 1 ? ' ×' + e.r : ''));
         c.type = 'button'; c.dataset.i = i;
-        c.setAttribute('aria-label', 'Étape ' + (i + 1) + ' : pattern ' + PAT_NAMES[e.p] + ', ' + e.r + ' mesure' + (e.r > 1 ? 's' : '') + (e.t ? ', liée à la suivante' : ''));
-        if (e.t) c.title = 'Liée à l\'étape suivante : les notes tenues continuent d\'une étape à l\'autre';
+        c.setAttribute('aria-label', 'Étape ' + (i + 1) + ' : pattern ' + PAT_NAMES[e.p] + ', ' + e.r + ' mesure' + (e.r > 1 ? 's' : '') + (lk ? ', note tenue vers l\'étape suivante' : ''));
+        if (lk) c.title = 'Une note tenue continue sans coupure vers l\'étape suivante';
         songListEl.append(c);
     });
     const add = el('button', 'song-chip add', '+ Ajouter');
@@ -2159,10 +2161,35 @@ function renderSong() {
     $('songEmpty').hidden = state.song.length > 0;
     const e = state.song[songSel];
     $('songEdit').hidden = !e;
-    if (e) { setSeg($('songPat'), e.p); setSeg($('songRep'), e.r); $('songLink').setAttribute('aria-pressed', e.t ? 'true' : 'false'); }
+    if (e) { setSeg($('songPat'), e.p); setSeg($('songRep'), e.r); }
     $('songLeft').disabled = songSel <= 0;
     $('songRight').disabled = songSel < 0 || songSel >= state.song.length - 1;
     lastPlay = '';
+}
+// L'étape i se raccorde-t-elle à la suivante ? (une note tenue jusqu'à sa dernière case, que le pattern suivant reprend à sa première)
+// Sert au petit trait vert entre deux étapes ; la lecture applique la même règle (voir playMelodyStep).
+function songTie(i) {
+    const S = state.song;
+    if (!state.tie || state.same === 'repeat' || !S.length) return false;
+    const p = state.pats[S[i].p], np = state.pats[S[(i + 1) % S.length].p];
+    if (S.length === 1 && np === p) return false;            // une seule étape : c'est la boucle ordinaire
+    const d1 = p.dir[MEL], d2 = np.dir[MEL];
+    if ((d1 !== 'fwd' && d1 !== 'bwd') || (d2 !== 'fwd' && d2 !== 'bwd')) return false;
+    const L1 = effLen(MEL, p), L2 = effLen(MEL, np);
+    if ((S[i].r * state.div) % L1) return false;              // la boucle de la mélodie ne finit pas pile avec l'étape
+    const last = d1 === 'bwd' ? 0 : L1 - 1, first = d2 === 'bwd' ? L2 - 1 : 0;
+    for (let r = 0; r < rowsInfo.length; r++) {
+        for (const grid of p.mel) { const ins = grid[r][last]; if (ins && stackHas(r, first, ins, np)) return true; }
+    }
+    return false;
+}
+// Met à jour les traits verts après une modification des grilles (sans reconstruire la liste des étapes)
+function refreshSongTies() {
+    songListEl.querySelectorAll('.song-chip[data-i]').forEach(c => {
+        const i = +c.dataset.i, lk = i < state.song.length && songTie(i);
+        c.classList.toggle('linked', lk);
+        c.title = lk ? 'Une note tenue continue sans coupure vers l\'étape suivante' : '';
+    });
 }
 // Pattern en cours de lecture (pastille sur la lettre) et étape de la chanson
 function markPlaying(pi, si) {
@@ -2267,7 +2294,6 @@ $('songEdit').addEventListener('click', e => {
     if (!b || !en) return;
     if (b.dataset.k === 'sp') en.p = +b.dataset.v;
     else if (b.dataset.k === 'sr') en.r = +b.dataset.v;
-    else if (b.id === 'songLink') { if (en.t) delete en.t; else en.t = true; }
     else if (b.id === 'songDel') { state.song.splice(songSel, 1); songSel = Math.min(songSel, state.song.length - 1); }
     else if (b.id === 'songLeft' && songSel > 0) { state.song.splice(songSel - 1, 0, state.song.splice(songSel, 1)[0]); songSel--; }
     else if (b.id === 'songRight' && songSel < state.song.length - 1) { state.song.splice(songSel + 1, 0, state.song.splice(songSel, 1)[0]); songSel++; }
