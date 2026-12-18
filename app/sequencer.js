@@ -721,13 +721,20 @@ function makeMelRow(l, r) {
 
 // Lignes de couches à montrer : celles qui contiennent des notes (et, pendant un geste, celles déjà affichées, pour que
 // la grille ne bouge pas sous le doigt).
+// En mode Chanson, on prend les lignes de TOUS les patterns de la chanson (plus celui affiché) : la grille a donc la même
+// taille pour chaque pattern, et rien ne saute à l'écran quand l'affichage passe d'un pattern à l'autre pendant la lecture.
 function wantExtra(keepShown) {
     const want = new Set();
-    for (let l = 1; l < LAYERS; l++) {
-        for (let r = 0; r < rowsInfo.length; r++) {
-            if (state.mel[l][r].slice(0, state.div).some(Boolean)) want.add(l + ':' + r);
+    const pis = new Set([state.cur]);
+    if (state.songOn) state.song.forEach(e => pis.add(e.p));
+    pis.forEach(pi => {
+        const mel = state.pats[pi].mel;
+        for (let l = 1; l < LAYERS; l++) {
+            for (let r = 0; r < rowsInfo.length; r++) {
+                if (mel[l][r].slice(0, state.div).some(Boolean)) want.add(l + ':' + r);
+            }
         }
-    }
+    });
     if (keepShown) shownExtra.forEach(k => want.add(k));
     return want;
 }
@@ -2236,6 +2243,7 @@ $('songToggle').addEventListener('click', () => {
     }
     songSel = -1;
     renderPatterns();
+    syncRows(true);           // les lignes de couches suivent les patterns de la chanson
     save();
 });
 songListEl.addEventListener('click', e => {
@@ -2246,6 +2254,7 @@ songListEl.addEventListener('click', e => {
         state.song.push({ p: state.cur, r: 1 });
         songSel = state.song.length - 1;
         renderSong();
+        syncRows(true);
         save();
         return;
     }
@@ -2264,6 +2273,7 @@ $('songEdit').addEventListener('click', e => {
     else if (b.id === 'songRight' && songSel < state.song.length - 1) { state.song.splice(songSel + 1, 0, state.song.splice(songSel, 1)[0]); songSel++; }
     else return;
     renderSong();
+    syncRows(true);
     save();
 });
 
