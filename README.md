@@ -162,10 +162,11 @@ on peut donc mélanger (une ligne de basse, un accord d'orgue, une mélodie de f
   Chaque instrument a aussi ses boutons **M** (couper) et **S** (l'écouter seul), comme les pistes de batterie : plusieurs solos s'additionnent, la ligne d'un instrument coupé ou hors solo s'estompe, et le son déjà parti (une nappe tenue) s'arrête aussitôt. Le solo ne concerne que les instruments de la mélodie, pas la batterie. Un solo laissé sur un instrument qui n'a plus aucune note est ignoré. Coupures et solos sont enregistrés avec le reste.
 - Les anciennes sauvegardes sont reprises : leurs cases prennent l'instrument qui était alors choisi (elles forment la ligne principale).
 - « Au hasard », « Générer » et « Vider » remplacent toute la mélodie, couches comprises.
-- **Densité des générations** (onglet Rythme) : deux curseurs, *Batterie* et *Mélodie*, règlent combien de coups et de notes
-  « Générer », « Ajouter » et « Au hasard » posent. Au milieu (*Style*) : la densité du style ; à gauche, jusqu'à 4 fois moins de chances
-  de jouer ; à droite, jusqu'à 4 fois plus (la batterie garde toujours son ossature : grosse caisse sur le 1, caisse claire sur 2 et 4).
-  Double-clic sur un curseur : retour au style. Réglage de l'outil, gardé dans le navigateur ; ce qui est déjà dans les grilles ne change pas.
+- **Densité de la prochaine génération** : un petit curseur à droite du bouton « Générer » de chaque grille règle combien de coups
+  (batterie) ou de notes (mélodie) poseront les prochains « Générer », « Ajouter » et « Au hasard ». Au milieu (*Style*) : la densité du style ;
+  à gauche, jusqu'à 4 fois moins de chances de jouer ; à droite, jusqu'à 4 fois plus (la batterie garde toujours son ossature : grosse caisse
+  sur le 1, caisse claire sur 2 et 4). Bouger le curseur ne change rien à ce qui est déjà dans la grille. Double-clic : retour au style.
+  Réglage de l'outil, gardé dans le navigateur.
 - **Ajouter** (barre de la mélodie, à côté de « Générer ») : ajoute une phrase dans le style pour l'instrument choisi dans la palette,
   sans toucher aux autres instruments. La phrase évite un peu les cases déjà prises et joue un peu moins là où les autres jouent,
   pour que les instruments se répondent. Si l'instrument est déjà dans la grille, ses notes sont remplacées (un nouveau clic propose

@@ -1363,3 +1363,7 @@ body.tb-perf .tb-port { width: 22px; height: 22px; margin-top: -11px; right: -12
 
 .tb-fs[aria-pressed="true"] { color: #fff; background: var(--c-btn-hover); }
 #iSndBlock:not([hidden]), #iSndBlock > .fold-body { display: flex; flex-direction: column; gap: 0.7rem; }
+/* Densité de la prochaine génération : petit curseur à droite de « Générer » */
+.den { display: inline-flex; align-items: center; gap: 0.35rem; cursor: default; }
+.den .den-rng { width: 5.5rem; }
+.den output { min-width: 2.6rem; font-size: 0.7rem; font-weight: 700; color: var(--t-muted); font-variant-numeric: tabular-nums; }
