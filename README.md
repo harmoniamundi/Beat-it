@@ -155,7 +155,7 @@ Les conditions comptent les tours de la boucle de chaque piste, depuis le début
 - En mode *Note tenue*, des cases voisines d'un même instrument (en lecture avant ou arrière) forment une seule note tenue. **Relier la fin et le début de la boucle** (colonne de gauche, activé par défaut) : si une note
   tenue va jusqu'à la dernière case et que la même note recommence à la première, elle est jouée d'une seule traite (la fin est prolongée sur le début, qui n'est pas rejoué) ; pas de trou ni de
   nouvelle attaque au retour de la boucle. Si toute la boucle est tenue, chaque tour reprend la note avec un léger recouvrement et une attaque courte. En mode Chanson, la note ne se prolonge pas
-  d'une entrée à la suivante. Le réglage est enregistré avec le projet et vaut aussi pour les exports.
+  d'une étape à la suivante, sauf si l'étape est **liée à la suivante** (voir « Patterns et chanson »). Le réglage est enregistré avec le projet et vaut aussi pour les exports.
 - Les sons tenus à échantillons (flûte, orgue, cordes, clarinette, nappe…) **bouclent leur partie stable** : une note plus longue que l'enregistrement (3 à 4 s) continue sans s'éteindre. Les sons
   qui décroissent naturellement (piano, guitare, cloches, marimba…) et la trompette (soundfont) ne bouclent pas.
 
@@ -188,6 +188,10 @@ la batterie s'affiche même si elle est repliée. Le suivi de la chanson marche 
   leur pattern ou leur durée, les déplacer (← →) ou les retirer. La chanson reboucle à la fin ; une pastille verte marque le pattern et l'étape qui jouent.
   En mode Chanson, la lecture suit les étapes et le pattern affiché sert à les modifier ; à chaque nouvelle étape, les boucles de pistes (polymétrie) et les conditions A:B repartent du début.
   Le premier allumage préremplit la chanson avec les patterns non vides, dans l'ordre.
+- **Lier à l'étape suivante** (en choisissant une étape) : une note tenue qui va jusqu'au bout de l'étape continue dans l'étape suivante, d'une seule traite et sans
+  nouvelle attaque, si le pattern suivant commence par la même note (même degré, même instrument). Pour un son continu entre deux patterns : tenez la note
+  jusqu'à la dernière case du premier, commencez le second par la même note, et liez l'étape. Un petit trait vert relie alors les deux étapes.
+  Les autres notes ne changent pas ; la dernière étape peut être liée à la première (quand la chanson reboucle). Vaut aussi pour l'export.
 - **Suivre** (à côté de « Chanson », visible en mode Chanson) : pendant la lecture, l'affichage passe tout seul au pattern qui joue, avec sa tête de lecture.
   Choisir soi-même un autre pattern pendant la lecture coupe le suivi (pour le modifier tranquillement) ; un clic sur « Suivre » le relance.
   Ce réglage est gardé dans le navigateur, hors projets et hors historique ; changer de pattern en suivant ne crée pas d'étape d'annulation.

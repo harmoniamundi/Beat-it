@@ -229,7 +229,7 @@ function parseInto(s) {
     if (Array.isArray(s.song)) {
         state.song = s.song.slice(0, SONG_MAX)
             .filter(e => e && Number.isFinite(e.p) && e.p >= 0 && e.p < NPAT)
-            .map(e => ({ p: Math.round(e.p), r: SONG_REPS.indexOf(e.r) !== -1 ? e.r : 1 }));
+            .map(e => Object.assign({ p: Math.round(e.p), r: SONG_REPS.indexOf(e.r) !== -1 ? e.r : 1 }, e.t ? { t: true } : {}));
     }
     if (s.hum && typeof s.hum === 'object') {
         if (Number.isFinite(s.hum.t)) state.hum.t = clamp(Math.round(s.hum.t), 0, 100);
@@ -392,7 +392,8 @@ const WRAP_OVERLAP = 0.05;
 
 // Notes de la mélodie jouées au pas `s` ; renvoie vrai si au moins une note part.
 // left : nombre de pas qu'il reste avant de quitter le pattern en mode Chanson (rien ailleurs : la boucle revient toujours).
-function playMelodyStep(s, L, e, when, d, p, left) {
+// np : pattern de l'étape suivante quand l'étape en cours lui est liée (mode Chanson, « Lier à la suivante »), sinon null.
+function playMelodyStep(s, L, e, when, d, p, left, np) {
     const dir = p.dir[MEL], hold = (dir === 'fwd' || dir === 'bwd') && state.same !== 'repeat', sgn = dir === 'bwd' ? -1 : 1;
     const rat = (e && e.rat) || 1, vol = e && e.vol != null ? e.vol / 100 : 1, fx = fxOf(e), shift = 12 * ((e && e.oct) || 0);
     let any = false;
@@ -409,10 +410,11 @@ function playMelodyStep(s, L, e, when, d, p, left) {
                 // un autre instrument en commence une nouvelle
                 const prev = s - sgn, first = sgn > 0 ? 0 : L - 1, last = sgn > 0 ? L - 1 : 0, key = r + '|' + ins;
                 if (prev >= 0 && prev < L && stackHas(r, prev, ins, p)) continue;     // suite d'une note tenue : déjà jouée
-                if (state.tie && s === first && L > 1 && stackHas(r, last, ins, p)) {   // début de boucle, juste après une note qui touchait la fin
+                if (s === first) {
                     const c = wrapCarry[key];
-                    if (c && !c.full && c.until > when - 1e-6) continue;                 // elle a déjà été prolongée jusqu'ici : un seul son continu
-                    if (c && c.full && Math.abs(when - c.until) < d) legato = true;
+                    // début de boucle (ou d'une étape liée), juste après une note déjà prolongée jusqu'ici : un seul son continu
+                    if (c && !c.full && c.until > when - 1e-6) continue;
+                    if (state.tie && L > 1 && stackHas(r, last, ins, p) && c && c.full && Math.abs(when - c.until) < d) legato = true;
                 }
                 while (s + sgn * len >= 0 && s + sgn * len < L && stackHas(r, s + sgn * len, ins, p)) len++;
                 if (state.tie && L > 1 && s + sgn * (len - 1) === last && (left == null || len < left)) {   // la note touche la fin de la boucle
@@ -420,6 +422,16 @@ function playMelodyStep(s, L, e, when, d, p, left) {
                     else if (stackHas(r, first, ins, p)) {
                         let h = 0;
                         while (h < L - len && stackHas(r, first + sgn * h, ins, p)) h++;
+                        len += h;
+                        wrapCarry[key] = { until: when + len * d, full: false };
+                    }
+                } else if (np && left != null && s + sgn * (len - 1) === last && len >= left) {
+                    // dernière note de l'étape, qui va jusqu'au bout, et l'étape est liée à la suivante : si le pattern suivant
+                    // commence par la même note (même degré, même instrument), on la prolonge d'une seule traite
+                    const nL = effLen(MEL, np), nd = np.dir[MEL], ns = nd === 'bwd' ? -1 : 1, nFirst = ns > 0 ? 0 : nL - 1;
+                    if ((nd === 'fwd' || nd === 'bwd') && stackHas(r, nFirst, ins, np)) {
+                        let h = 0;
+                        while (h < nL && stackHas(r, nFirst + ns * h, ins, np)) h++;
                         len += h;
                         wrapCarry[key] = { until: when + len * d, full: false };
                     }
@@ -448,7 +460,9 @@ function resolveTick(t, g) {
     if (g.i >= S.length) g.i = 0;
     let len = S[g.i].r * state.div;
     while (t - g.start >= len) { g.start += len; g.i = (g.i + 1) % S.length; len = S[g.i].r * state.div; }
-    return { pi: S[g.i].p, n: t - g.start, si: g.i, left: len - (t - g.start) };
+    // link : l'étape est liée à la suivante (une note tenue jusqu'au bout continue dans le pattern de l'étape suivante, sans nouvelle attaque)
+    const link = S[g.i].t ? S[(g.i + 1) % S.length].p : -1;
+    return { pi: S[g.i].p, n: t - g.start, si: g.i, left: len - (t - g.start), link };
 }
 
 // Export : « joue » la mesure (ou la chanson entière) à blanc et note chaque coup, avec son instant en secondes depuis le début.
@@ -469,14 +483,14 @@ function recordEvents(o) {
         for (let t = 0; t < ticks; t++) {
             const lag = (state.div !== 12 && t % 2 === 1) ? (state.swing / 100) * 0.5 * d : 0;
             const rt = resolveTick(t, g);
-            triggerTick(rt.n, t * d + lag, d, rt.pi, rt.left);
+            triggerTick(rt.n, t * d + lag, d, rt.pi, rt.left, rt.link);
         }
     } finally { AU = savedAU; humOn = savedHum; wrapCarry = savedCarry; }
     return { events, bars, ticks, seconds: ticks * d, bpm: state.bpm, song };
 }
 
 // Joue tout ce qui tombe sur ce pas ; renvoie la position et les pistes déclenchées (pour l'affichage).
-function triggerTick(n, when, d, pi, left) {
+function triggerTick(n, when, d, pi, left, link) {
     const p = state.pats[pi], idx = [], fired = [];
     DRUMS.forEach((dr, ti) => {
         const pos = lanePos(dr.id, n, p);
@@ -490,7 +504,7 @@ function triggerTick(n, when, d, pi, left) {
     });
     const mp = lanePos(MEL, n, p), me = stepExt(MEL, mp.idx, p);
     idx[DRUMS.length] = mp.idx;
-    if (passes(me, mp.cycle) && playMelodyStep(mp.idx, effLen(MEL, p), me, when, d, p, left)) fired[DRUMS.length] = true;
+    if (passes(me, mp.cycle) && playMelodyStep(mp.idx, effLen(MEL, p), me, when, d, p, left, link >= 0 ? state.pats[link] : null)) fired[DRUMS.length] = true;
     return { idx, fired };
 }
 
@@ -506,7 +520,7 @@ function schedule() {
         if ((clickOn || tick < 0) && ((tick % g4) + g4) % g4 === 0) SeqAudio.click(nextTime, ((tick % state.div) + state.div) % state.div === 0);
         if (tick >= 0) {                                       // (avant 0 : la mesure de compte, clic seul)
             const rt = resolveTick(tick);
-            const r = triggerTick(rt.n, when, d, rt.pi, rt.left);
+            const r = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link);
             queue.push({ tick, time: when, idx: r.idx, fired: r.fired, pi: rt.pi, si: rt.si });
             if (queue.length > 96) queue.shift();
         }
@@ -2125,9 +2139,10 @@ function renderSong() {
     songListEl.textContent = '';
     if (songSel >= state.song.length) songSel = -1;
     state.song.forEach((e, i) => {
-        const c = el('button', 'song-chip' + (i === songSel ? ' chosen' : ''), PAT_NAMES[e.p] + (e.r > 1 ? ' ×' + e.r : ''));
+        const c = el('button', 'song-chip' + (i === songSel ? ' chosen' : '') + (e.t ? ' linked' : ''), PAT_NAMES[e.p] + (e.r > 1 ? ' ×' + e.r : ''));
         c.type = 'button'; c.dataset.i = i;
-        c.setAttribute('aria-label', 'Étape ' + (i + 1) + ' : pattern ' + PAT_NAMES[e.p] + ', ' + e.r + ' mesure' + (e.r > 1 ? 's' : ''));
+        c.setAttribute('aria-label', 'Étape ' + (i + 1) + ' : pattern ' + PAT_NAMES[e.p] + ', ' + e.r + ' mesure' + (e.r > 1 ? 's' : '') + (e.t ? ', liée à la suivante' : ''));
+        if (e.t) c.title = 'Liée à l\'étape suivante : les notes tenues continuent d\'une étape à l\'autre';
         songListEl.append(c);
     });
     const add = el('button', 'song-chip add', '+ Ajouter');
@@ -2137,7 +2152,7 @@ function renderSong() {
     $('songEmpty').hidden = state.song.length > 0;
     const e = state.song[songSel];
     $('songEdit').hidden = !e;
-    if (e) { setSeg($('songPat'), e.p); setSeg($('songRep'), e.r); }
+    if (e) { setSeg($('songPat'), e.p); setSeg($('songRep'), e.r); $('songLink').setAttribute('aria-pressed', e.t ? 'true' : 'false'); }
     $('songLeft').disabled = songSel <= 0;
     $('songRight').disabled = songSel < 0 || songSel >= state.song.length - 1;
     lastPlay = '';
@@ -2243,6 +2258,7 @@ $('songEdit').addEventListener('click', e => {
     if (!b || !en) return;
     if (b.dataset.k === 'sp') en.p = +b.dataset.v;
     else if (b.dataset.k === 'sr') en.r = +b.dataset.v;
+    else if (b.id === 'songLink') { if (en.t) delete en.t; else en.t = true; }
     else if (b.id === 'songDel') { state.song.splice(songSel, 1); songSel = Math.min(songSel, state.song.length - 1); }
     else if (b.id === 'songLeft' && songSel > 0) { state.song.splice(songSel - 1, 0, state.song.splice(songSel, 1)[0]); songSel--; }
     else if (b.id === 'songRight' && songSel < state.song.length - 1) { state.song.splice(songSel + 1, 0, state.song.splice(songSel, 1)[0]); songSel++; }
