@@ -397,6 +397,14 @@ try { const c = JSON.parse(localStorage.getItem(CLICK_KEY)); clickOn = !!(c && c
 // choisir soi-même un pattern pendant la lecture le met en pause jusqu'à l'arrêt (ou jusqu'à un clic sur « Suivre »). Rien n'est mémorisé.
 let followOn = true;
 try { localStorage.removeItem('sequenceur-suivre-v1'); } catch (e) { /* ancien réglage mémorisé : on l'efface */ }
+// Densité des générations (« Générer », « Ajouter », « Au hasard ») : 0 à 100, 50 = celle du style. Réglage de l'outil,
+// gardé dans le navigateur (ni projet, ni historique) : il ne change que ce qui sera généré ensuite.
+const DENS_KEY = 'sequenceur-densite-v1';
+const dens = { d: 50, m: 50 };
+try { const o = JSON.parse(localStorage.getItem(DENS_KEY)); if (o) ['d', 'm'].forEach(k => { if (Number.isFinite(o[k])) dens[k] = clamp(Math.round(o[k]), 0, 100); }); } catch (e) { /* ignoré */ }
+// Facteur multiplicatif des chances de jouer : ×0,25 tout à gauche, ×1 au milieu, ×4 tout à droite
+const densF = k => Math.pow(2, (dens[k] - 50) / 25);
+const densLabel = v => v === 50 ? 'Style' : v < 15 ? 'Peu' : v < 50 ? 'Moins' : v <= 85 ? 'Plus' : 'Max';
 const humTime = () => humOn && state.hum.t ? (Math.random() * 2 - 1) * HUM_TIME * state.hum.t / 100 : 0;
 const humVel = () => humOn && state.hum.v ? 1 + (Math.random() * 2 - 1) * HUM_VEL * state.hum.v / 100 : 1;
 // Un son ne part jamais dans le passé : un décalage vers l'avant est limité par l'horloge audio
@@ -1310,7 +1318,7 @@ function randomDrums() {
     const N = state.div, g = N / 4;
     DRUMS.forEach(dr => {
         const a = Array(MAXSTEPS).fill(0);
-        for (let i = 0; i < N; i++) a[i] = Math.random() < drumProb(dr.id, i, g) ? 1 : 0;
+        for (let i = 0; i < N; i++) a[i] = Math.random() < Math.min(0.97, drumProb(dr.id, i, g) * densF('d')) ? 1 : 0;
         state.pat[dr.id] = a;
     });
     state.preset = '';
@@ -1340,6 +1348,7 @@ function generateMelody() {
 // joue un peu moins là où l'autre instrument joue déjà, pour que les deux se répondent.
 function stylePhrase(around) {
     const N = state.div, g = N / 4, R = rowsInfo.length, n = Theory.scaleById(state.scale).tokens.length;
+    const fm = densF('m');                   // densité choisie (onglet Rythme)
     const taken = (r, i) => !!around && around.some(grid => grid[r][i] && grid[r][i] !== state.timbre);
     const busy = i => !!around && around.some(grid => grid.some(row => row[i] && row[i] !== state.timbre));
     const feel = Object.assign({}, DEFAULT_FEEL, (PRESETS[state.style] || {}).feel);
@@ -1355,7 +1364,7 @@ function stylePhrase(around) {
     for (let i = 0; i < M; i++) {
         const k = i % g;
         const base = i === 0 ? feel.first : k === 0 ? feel.beat : (g === 2 || k === 2) ? feel.off : feel.weak;
-        if (Math.random() >= clamp(base * feel.dens + feel.lock * hit(i), 0, 0.95) * (busy(i) ? 0.75 : 1)) continue;
+        if (Math.random() >= clamp((base * feel.dens + feel.lock * hit(i)) * fm, 0, 0.97) * (busy(i) ? 0.75 : 1)) continue;
         const cand = [];
         for (let d = -feel.leap; d <= feel.leap; d++) {
             const r = prev + d;
@@ -1374,7 +1383,7 @@ function stylePhrase(around) {
         dir = pick > prev ? 1 : pick < prev ? -1 : dir;
         prev = pick;
         m[pick][i] = state.timbre;
-        if (i + 1 < M && Math.random() < feel.tie) { m[pick][i + 1] = state.timbre; i++; }     // note tenue
+        if (i + 1 < M && Math.random() < feel.tie / Math.sqrt(fm)) { m[pick][i + 1] = state.timbre; i++; }     // note tenue (moins souvent quand c'est dense)
     }
     if (M < N) m.forEach(row => { for (let i = M; i < N; i++) row[i] = row[i % M]; });          // motif répété
     return m;
@@ -1407,7 +1416,7 @@ function randomMelody() {
     const m = emptyMel();
     let prev = Math.floor(R / 2);
     for (let i = 0; i < N; i++) {
-        if (Math.random() > (i % g === 0 ? 0.78 : 0.36)) continue;
+        if (Math.random() > Math.min(0.97, (i % g === 0 ? 0.78 : 0.36) * densF('m'))) continue;
         const cand = [];
         for (let d = -2; d <= 2; d++) {
             const r = prev + d;
@@ -1446,7 +1455,10 @@ function generateDrums() {
         buildAll();
         renderDiv();
     }
-    const N = state.div, g = N / 4;
+    const N = state.div, g = N / 4, fd = densF('d');
+    // densité choisie : en dessous du style, on garde moins de coups du style (l'ossature reste) ; au-dessus, on en ajoute plus
+    const keepOf = cfg => fd < 1 ? cfg.keep * Math.pow(fd, 0.6) : cfg.keep;
+    const addOf = p => Math.min(0.9, p * fd + (fd > 1 ? 0.04 * (fd - 1) : 0));
     DRUMS.forEach(dr => {
         const a = Array(MAXSTEPS).fill(0), steps = (style.map[dr.id] || []).filter(i => i < N), cfg = GEN[dr.id];
         if (steps.length) {
@@ -1455,18 +1467,18 @@ function generateDrums() {
             for (let i = 0; i < N; i++) {
                 if (base[i]) {
                     const backbone = (dr.id === 'kick' && i === 0) || (dr.id === 'snare' && i % (2 * g) === g);
-                    a[i] = (backbone || Math.random() < cfg.keep) ? 1 : 0;
+                    a[i] = (backbone || Math.random() < keepOf(cfg)) ? 1 : 0;
                 } else {
                     const near = base[(i + N - 1) % N] || base[(i + 1) % N];
                     if (dr.id === 'kick' && snareBase(i)) continue;          // pas de grosse caisse sur la caisse claire
-                    if (Math.random() < (near ? cfg.near : cfg.far)) a[i] = 1;
+                    if (Math.random() < addOf(near ? cfg.near : cfg.far)) a[i] = 1;
                 }
             }
         }
         state.pat[dr.id] = a;
     });
     const fillLane = style.map.tom ? 'tom' : style.map.snare ? 'snare' : null;      // roulement sur le dernier temps
-    if (fillLane && Math.random() < 0.4) {
+    if (fillLane && Math.random() < Math.min(0.9, 0.4 * fd)) {
         for (let i = N - g + 1; i < N; i++) if (Math.random() < 0.45) state.pat[fillLane][i] = 1;
     }
     state.preset = state.style;
@@ -1886,6 +1898,22 @@ $('seg').addEventListener('click', e => {
     save();
 });
 
+// Densité des générations
+function renderDens() {
+    [['denD', 'd'], ['denM', 'm']].forEach(([id, k]) => {
+        $(id).value = dens[k];
+        $(id + 'Out').textContent = densLabel(dens[k]);
+        paintRange($(id));
+    });
+}
+[['denD', 'd'], ['denM', 'm']].forEach(([id, k]) => $(id).addEventListener('input', () => {
+    dens[k] = clamp(+$(id).value, 0, 100);
+    renderDens();
+    try { localStorage.setItem(DENS_KEY, JSON.stringify(dens)); } catch (e) { /* ignoré */ }
+}));
+$('denD').addEventListener('dblclick', () => { dens.d = 50; renderDens(); try { localStorage.setItem(DENS_KEY, JSON.stringify(dens)); } catch (e) { /* ignoré */ } });
+$('denM').addEventListener('dblclick', () => { dens.m = 50; renderDens(); try { localStorage.setItem(DENS_KEY, JSON.stringify(dens)); } catch (e) { /* ignoré */ } });
+renderDens();
 [['humT', 't'], ['humV', 'v']].forEach(([id, k]) => $(id).addEventListener('input', () => {
     state.hum[k] = clamp(Math.round(+$(id).value) || 0, 0, 100);
     renderHum();

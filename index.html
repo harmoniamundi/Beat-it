@@ -137,6 +137,21 @@
                     <p class="hint">De petits écarts aléatoires de placement (jusqu'à 18 ms) et de force, pour un jeu moins mécanique.</p>
                 </div>
 
+                <div class="block">
+                    <span class="lbl">Densité des générations</span>
+                    <div class="vrow">
+                        <span>Batterie</span>
+                        <input id="denD" class="rng" type="range" min="0" max="100" step="5" value="50" aria-label="Densité des rythmes générés (batterie)">
+                        <output id="denDOut" for="denD">Style</output>
+                    </div>
+                    <div class="vrow">
+                        <span>Mélodie</span>
+                        <input id="denM" class="rng emerald" type="range" min="0" max="100" step="5" value="50" aria-label="Densité des notes générées (mélodie)">
+                        <output id="denMOut" for="denM">Style</output>
+                    </div>
+                    <p class="hint">Plus ou moins de coups et de notes quand on utilise « Générer », « Ajouter » et « Au hasard ». Au milieu : la densité du style ; à gauche, plus clairsemé ; à droite, plus chargé. Ce qui est déjà dans les grilles ne change pas.</p>
+                </div>
+
                 </div>
                 <div class="tab-pane" data-pane="mix" hidden>
                 <div class="block live-tempo">
