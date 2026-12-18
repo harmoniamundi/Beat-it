@@ -940,6 +940,10 @@ function updatePlayUI() {
     $('icoPlay').hidden = playing;
     $('icoStop').hidden = !playing;
     $('play').classList.toggle('is-playing', playing);
+    const fp = $('fsPlay');
+    fp.classList.toggle('is-playing', playing);
+    fp.querySelector('.i-play').hidden = playing;
+    fp.querySelector('.i-stop').hidden = !playing;
 }
 function renderAll() {
     renderTempo();
@@ -1926,6 +1930,7 @@ document.addEventListener('keydown', e => {
         return;
     }
     if (e.key === 'Escape' && sel) { closeInspector(); return; }
+    if (e.key === 'Escape' && fsMode) { setFs(''); return; }
     if (e.code === 'Space' && (!document.activeElement || document.activeElement === document.body)) {
         e.preventDefault();
         toggle();
@@ -2073,13 +2078,14 @@ $('redo').addEventListener('click', () => stepHistory(1));
 /* ---------- Patterns et chanson ---------- */
 const patBtnsEl = $('patBtns'), songListEl = $('songList');
 let patClip = null, songSel = -1, lastPlay = '';
+const allPatBtns = () => document.querySelectorAll('#patBtns .pat-btn, #fsPats .pat-btn');
 const patHas = k => {
     const p = state.pats[k];
     return DRUMS.some(d => p.pat[d.id].some(Boolean)) || p.mel.some(grid => grid.some(row => row.some(Boolean)));
 };
 function refreshPatHas() {
-    patBtnsEl.querySelectorAll('.pat-btn').forEach((b, k) => {
-        const has = patHas(k);
+    allPatBtns().forEach(b => {
+        const k = +b.dataset.p, has = patHas(k);
         b.classList.toggle('has', has);
         b.setAttribute('aria-label', 'Pattern ' + PAT_NAMES[k] + (has ? '' : ' (vide)'));
     });
@@ -2090,6 +2096,7 @@ function renderPatterns() {
             const b = el('button', 'pat-btn', PAT_NAMES[k]);
             b.type = 'button'; b.dataset.p = k;
             patBtnsEl.append(b);
+            $('fsPats').append(b.cloneNode(true));          // les mêmes lettres dans la barre du plein écran
         }
         for (let k = 0; k < NPAT; k++) {
             const b = el('button', null, PAT_NAMES[k]);
@@ -2102,9 +2109,10 @@ function renderPatterns() {
             $('songRep').append(b);
         });
     }
-    patBtnsEl.querySelectorAll('.pat-btn').forEach((b, k) => {
-        b.classList.toggle('on', k === state.cur);
-        b.setAttribute('aria-pressed', k === state.cur ? 'true' : 'false');
+    allPatBtns().forEach(b => {
+        const on = +b.dataset.p === state.cur;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     refreshPatHas();
     $('patPaste').disabled = !patClip;
@@ -2139,7 +2147,7 @@ function markPlaying(pi, si) {
     const key = pi + ':' + si;
     if (key === lastPlay) return;
     lastPlay = key;
-    patBtnsEl.querySelectorAll('.pat-btn').forEach((b, k) => b.classList.toggle('playing', k === pi));
+    allPatBtns().forEach(b => b.classList.toggle('playing', +b.dataset.p === pi));
     songListEl.querySelectorAll('.song-chip[data-i]').forEach((c, i) => c.classList.toggle('playing', i === si));
 }
 function setPattern(k) {
@@ -2174,13 +2182,15 @@ function setFollow(on) {
     try { localStorage.setItem(FOLLOW_KEY, followOn ? '1' : '0'); } catch (e) { /* ignoré */ }
     renderFollow();
 }
-patBtnsEl.addEventListener('click', e => {
+function onPatClick(e) {
     const b = e.target.closest('.pat-btn');
     if (!b) return;
     // Choisir soi-même un autre pattern pendant la lecture de la chanson : on arrête de suivre, sinon l'affichage repartirait aussitôt
     if (playing && followOn && state.songOn && state.song.length && +b.dataset.p !== state.cur) setFollow(false);
     setPattern(+b.dataset.p);
-});
+}
+patBtnsEl.addEventListener('click', onPatClick);
+$('fsPats').addEventListener('click', onPatClick);
 $('songFollow').addEventListener('click', () => setFollow(!followOn));
 $('patCopy').addEventListener('click', () => {
     patClip = JSON.stringify(state.pats[state.cur]);
@@ -2240,6 +2250,57 @@ $('songEdit').addEventListener('click', e => {
     renderSong();
     save();
 });
+
+/* ---------- Faux plein écran ---------- */
+// 'all' : les deux grilles · 'drum' : la batterie seule · 'mel' : la mélodie seule · '' : affichage normal.
+// Rien d'autre que les grilles (et une barre fine : choix des grilles, patterns, lecture, sortie) ; la hauteur des cases
+// s'ajuste pour remplir l'écran (sans descendre sous un minimum lisible : au-delà, on fait défiler).
+let fsMode = '', fsRaf = 0;
+const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+function fitFs() {
+    fsRaf = 0;
+    const m = mainEl;
+    m.style.removeProperty('--step-h');
+    m.style.removeProperty('--mh');
+    if (!fsMode) return;
+    document.documentElement.style.setProperty('--fs-bar', $('fsBar').offsetHeight + 'px');
+    const cs = getComputedStyle(m), rem = remPx();
+    const baseD = parseFloat(cs.getPropertyValue('--step-h')) * rem, baseM = parseFloat(cs.getPropertyValue('--mh')) * rem;
+    const nD = fsMode === 'mel' ? 0 : DRUMS.length;
+    const nM = fsMode === 'drum' ? 0 : melRowsEl.querySelectorAll('.mrow').length;
+    if (!nD && !nM) return;
+    const panels = [fsMode !== 'mel' && $('drumPanel'), fsMode !== 'drum' && $('melPanel')].filter(Boolean);
+    const room = m.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
+    // On ajoute (ou retire) la même hauteur à toutes les cases et on cherche, par dichotomie, la plus grande qui tient dans l'écran.
+    // (La hauteur réelle d'une ligne ne suit pas toujours celle des cases : boutons M / S, nom au-dessus sur téléphone…)
+    const minD = 1 * rem, maxD = 4.5 * rem, minM = 0.75 * rem, maxM = 3.5 * rem;
+    const apply = inc => {
+        if (nD) m.style.setProperty('--step-h', (clamp(baseD + inc, minD, maxD) / rem).toFixed(3) + 'rem');
+        if (nM) m.style.setProperty('--mh', (clamp(baseM + inc, minM, maxM) / rem).toFixed(3) + 'rem');
+        return panels.reduce((t, p) => t + p.offsetHeight, 0) <= room;
+    };
+    let lo = -Math.max(baseD, baseM), hi = 4 * rem;
+    if (!apply(lo)) { apply(0); return; }                     // même au plus serré ça ne tient pas : tailles normales, et on fait défiler
+    for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (apply(mid)) lo = mid; else hi = mid; }
+    apply(lo);
+}
+const fitSoon = () => { if (fsMode && !fsRaf) fsRaf = requestAnimationFrame(fitFs); };
+function setFs(mode) {
+    mode = ['all', 'drum', 'mel'].indexOf(mode) !== -1 ? mode : '';
+    if (sel) closeInspector();
+    fsMode = mode;
+    if (mode) document.body.dataset.fs = mode; else delete document.body.dataset.fs;
+    $('fsBar').hidden = !mode;
+    $('fsSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.fs === mode); b.setAttribute('aria-pressed', b.dataset.fs === mode ? 'true' : 'false'); });
+    fitFs();
+    if (mode) { mainEl.scrollTop = 0; $('fsExit').focus({ preventScroll: true }); }
+}
+document.querySelectorAll('[data-fs]').forEach(b => { if (b.tagName === 'BUTTON') b.addEventListener('click', () => setFs(b.dataset.fs)); });
+$('fsExit').addEventListener('click', () => setFs(''));
+$('fsPlay').addEventListener('click', () => toggle());
+window.addEventListener('resize', fitSoon);
+new MutationObserver(fitSoon).observe(melRowsEl, { childList: true });     // lignes de couches ajoutées ou retirées, gamme, étendue
+new MutationObserver(fitSoon).observe(drumRowsEl, { childList: true });
 
 /* ---------- Démarrage ---------- */
 load();

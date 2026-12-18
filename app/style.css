@@ -732,3 +732,42 @@ body.proj-open { overflow: hidden; }
 .song-edit { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem; border-radius: 0.5rem; background: var(--c-inset); border: 1px solid var(--c-line); max-width: 28rem; }
 .song-edit .seg { background: var(--c-bg, #1c1c1e); }
 .song-tools { display: flex; gap: 0.4rem; }
+
+/* ===== Faux plein écran : seulement les grilles (les deux, la batterie ou la mélodie) =====
+   body[data-fs] = 'all' | 'drum' | 'mel'. La hauteur des cases est ajustée par le script pour remplir l'écran. */
+body[data-fs] { overflow: hidden; }
+body[data-fs] .hdr, body[data-fs] .aside, body[data-fs] .patbar, body[data-fs] .help,
+body[data-fs] .panel > .bar, body[data-fs] #melSetFold, body[data-fs] #melSetBody,
+body[data-fs] .edit-hint, body[data-fs] .acc-hint { display: none !important; }
+body[data-fs="drum"] #melPanel, body[data-fs="mel"] #drumPanel { display: none; }
+body[data-fs] #drumBody { display: block !important; }           /* même si la batterie est repliée */
+body[data-fs] .main {
+    position: fixed; inset: 0; z-index: 25; overflow-y: auto; overscroll-behavior: contain;
+    padding: calc(var(--fs-bar, 3rem) + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+body[data-fs] .panel { display: flow-root; border-bottom: 0; }
+body[data-fs] .step { height: var(--step-h); aspect-ratio: auto; }        /* sur petit écran, les cases ne sont plus carrées : elles s'étirent en hauteur */
+body[data-fs] .mstep { height: var(--mh); aspect-ratio: auto; }
+/* Pour que les lignes puissent se resserrer avec leurs cases (sinon les boutons M / S et les noms imposent leur hauteur) */
+body[data-fs] .tracks { gap: clamp(0.15rem, calc(var(--step-h) * 0.2), 0.5rem); }
+body[data-fs] .ms { height: clamp(1.2rem, var(--step-h), 1.9rem); width: clamp(1.4rem, var(--step-h), 1.9rem); }
+body[data-fs] .name { padding-block: 0; }
+body[data-fs] .mrows { gap: clamp(0.1rem, calc(var(--mh) * 0.12), 0.2rem); }
+body[data-fs] .nname { font-size: clamp(0.7rem, calc(var(--mh) * 0.75), 1.05rem); }
+body[data-fs] .deg { font-size: clamp(0.55rem, calc(var(--mh) * 0.5), 0.68rem); }
+body[data-fs] .grid-card { margin: 0.5rem 0.75rem; }
+body[data-fs="all"] #drumPanel .grid-card { margin-bottom: 0.25rem; }
+@media (min-width: 1024px) { body[data-fs] .grid-card { margin-inline: 1.25rem; } }
+
+.fs-bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 26;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem;
+    padding: calc(0.4rem + env(safe-area-inset-top)) calc(0.75rem + env(safe-area-inset-right)) 0.4rem calc(0.75rem + env(safe-area-inset-left));
+    background: var(--c-header); border-bottom: 1px solid var(--c-line); user-select: none; -webkit-user-select: none;
+}
+.fs-seg { flex: none; }
+.fs-seg button { padding-inline: 0.6rem; }
+.fs-pats { display: flex; gap: 0.2rem; flex-wrap: wrap; }
+.fs-pats .pat-btn { min-width: 1.75rem; height: 1.75rem; padding: 0 0.35rem; font-size: 0.75rem; }
+.fs-right { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
+.fs-right .btn-ico { font-size: 0.9rem; }

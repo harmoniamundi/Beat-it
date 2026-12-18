@@ -166,6 +166,18 @@ Les conditions comptent les tours de la boucle de chaque piste, depuis le début
   Repliée, elle rappelle l'instrument choisi (sa couleur et son nom) : les cases posées prennent toujours celui-là.
 - Ces choix sont gardés dans le navigateur d'une visite à l'autre (hors projets et hors historique). La lecture, l'export et la batterie continuent de jouer normalement quand ils sont repliés.
 
+## Plein écran (grilles seules)
+
+Trois « pleins écrans » qui ne montrent que les grilles, avec des cases agrandies pour remplir l'écran :
+- bouton **⛶ dans l'en-tête** (à droite d'« Exporter ») : les grilles de batterie et de mélodie ;
+- bouton **⛶ à côté de « Batterie »** : la batterie seule ;
+- bouton **⛶ à côté de « Mélodie »** : la mélodie seule.
+
+Une barre fine en haut permet de passer d'un mode à l'autre (Les deux / Batterie / Mélodie), de changer de pattern (A à H, avec la pastille
+du pattern qui joue), de jouer / arrêter et de sortir (✕ ou Échap). Tout le reste (en-tête, colonne de gauche, patterns, réglages de la mélodie) est masqué ;
+la batterie s'affiche même si elle est repliée. Le suivi de la chanson marche aussi en plein écran. Sur un écran trop petit pour tout faire tenir
+(les deux grilles sur iPhone, par exemple), les cases gardent leur taille normale et on fait défiler.
+
 ## Patterns et chanson
 
 - **8 patterns (A à H)**, en haut de la page : chacun a sa propre batterie, sa mélodie, ses réglages de pas et de piste (boucles, sens, décalages). Le tempo, le swing, la subdivision,
