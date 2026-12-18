@@ -49,22 +49,40 @@ Ensuite l'appli s'ouvre comme une application et joue même sans réseau.
 
 ## Organisation de l'écran
 
-- **En-tête** : annuler / refaire, Projets, Exporter, plein écran ; le **tempo** (− / + ou saisie) et **Tap** (tapez en rythme, 4 fois ou plus) ; Jouer.
-  Sur grand écran, le premier bouton masque ou affiche la colonne de réglages.
-- **Trois vues** (onglets en haut) — le choix est gardé dans le navigateur :
-  - **Composer** : patterns et chanson (une seule barre), grilles de batterie et de mélodie. Les pistes de batterie n'y montrent que leur nom :
-    M, S et volume sont dans Mixer ; le petit bouton de boucle « 16→ » apparaît en mode « Régler les pas ».
+- **En-tête** : colonne de réglages (grand écran), annuler / refaire, **Sauvegardes**, **Exporter**, **Importer**, plein écran ;
+  **⌨** (raccourcis clavier), le **tempo** (− / + ou saisie) et **Tap** (tapez en rythme, 4 fois ou plus) ; Jouer.
+  Sur téléphone, les boutons n'ont que leur icône ; « Importer » est dans la fenêtre Sauvegardes et ⌨ est masqué.
+- **Titre du morceau**, en haut de la page (cliquer pour le modifier ; Entrée pour valider, Échap pour annuler), avec la **disquette** :
+  grise = projet sauvegardé, bleue = changements non enregistrés, coche verte un instant après la sauvegarde. Voir « Sauvegardes ».
+- **Deux vues** (onglets à droite du titre), gardées dans le navigateur :
+  - **Composer** : patterns et chanson (une seule barre), grilles de batterie et de mélodie. Les pistes de batterie n'y montrent que leur nom
+    (M, S et volume sont dans l'onglet Mixage) ; le petit bouton de boucle « 16→ » apparaît en mode « Régler les pas ».
     Sur téléphone, chaque piste tient sur une ligne (nom court à gauche : GC, CC, Ch.f…).
-  - **Mixer** : volumes généraux (batterie, mélodie), instruments de la mélodie (niveau, M, S ; un clic sur le nom ouvre l'éditeur de son),
-    pistes de batterie (M, S, volume).
   - **Arranger** : les 8 patterns en vignettes (batterie en haut, mélodie en bas, aux couleurs des instruments), avec *Éditer* (ou un clic sur la vignette),
     *+ Chanson*, *Copier*, *Coller*, *Vider* ; au-dessus, la chanson et les réglages de ses étapes.
-- **Colonne de réglages**, en deux onglets : **Rythme** (style, subdivision, swing, humanisation) et **Options** (notes tenues, métronome, aides).
-  Sur téléphone, bandeau « Réglages : rythme et options » à déplier.
+- **Colonne de réglages**, en trois onglets, visible avec les grilles : **Rythme** (style, subdivision, swing, humanisation),
+  **Mixage** (volumes généraux, instruments de la mélodie — niveau, M, S, un clic sur le nom ouvre l'éditeur de son —, pistes de batterie — M, S, volume ;
+  un clic sur le nom fait entendre la piste) et **Options** (notes tenues, métronome, aides). Sur téléphone, bandeau « Réglages » à déplier.
 - **Barres des grilles** : *Régler les pas* et *Générer* restent visibles ; les autres actions sont dans le menu **⋯**
   (batterie : Accents, Au hasard, Vider ; mélodie : Boucle, ↓ / ↑ Degré, Au hasard, Vider ; patterns : Copier, Coller).
-- **Mélodie** : la ligne de résumé (fondamentale, gamme, style, instrument des cases) replie ou déplie les menus de gamme et la palette d'instruments.
+- **Mélodie** : la ligne de résumé montre la fondamentale, la gamme, le style et **tous les instruments présents dans la grille** du pattern affiché ;
+  l'instrument des cases y est mis en avant (en pointillés s'il n'est pas encore dans la grille). Un clic sur un instrument en fait l'instrument des cases.
+  Le chevron replie ou déplie les menus de gamme et la palette d'instruments.
 - **Explications** : repliées ; le petit **?** à côté d'un titre affiche celles du bloc. *Options ▸ Aides ▸ Afficher toutes les explications* les montre toutes.
+
+## Raccourcis clavier
+
+Même fonctionnement que dans Chord Scales (le moteur vient de Chord Scales : `app/shortcuts.js`). Le bouton **⌨** de l'en-tête montre tous les raccourcis
+et permet d'en changer : cliquer sur la touche d'une action, puis appuyer sur la nouvelle touche (ou combinaison) ; Suppr. retire le raccourci,
+↺ revient au défaut, « Tout rétablir » remet tout. Si la touche servait déjà, l'autre action la perd. Le réglage est gardé sur l'appareil.
+Les infobulles des boutons indiquent leur raccourci. Les raccourcis ne jouent pas pendant une saisie de texte (titre, recherche) ; ⌘S sauvegarde partout.
+Sur un clavier AZERTY, les chiffres marchent sans Maj (« & » = 1…).
+
+Par défaut : Espace jouer / arrêter · ⌥↑ / ⌥↓ tempo ± 5 · T tap tempo · M clic · C mode Chanson · ⇧S suivre la lecture · 1 à 8 patterns A à H ·
+← / → pattern précédent / suivant · ⌥C / ⌥V copier / coller le pattern · E régler les pas · A accents · G générer la batterie · ⇧G générer la mélodie ·
+⌥⇧↑ / ⌥⇧↓ mélodie d'un degré · I instrument des cases suivant · ⌥1 / ⌥2 vues Composer / Arranger · ⇧F plein écran · D replier la batterie ·
+⇧D replier la gamme et les instruments · ⌘B colonne de réglages · X onglet Mixage · ⌘S sauvegarder · ⇧⌘S sauvegarder sous… · ⌘O Sauvegardes ·
+⌘E exporter · ⌘I importer · ⇧T titre du morceau. Fixes : ⌘Z annuler, ⇧⌘Z rétablir, Échap fermer.
 
 ## Gammes et modes
 
@@ -89,7 +107,7 @@ on peut donc mélanger (une ligne de basse, un accord d'orgue, une mélodie de f
 - 15 instruments, chacun avec **plusieurs sons au choix** (voir « Éditeur de son ») : Piano, Basse et Trompette (enregistrements
   d'instruments réels) ; Orgue, Guitare, Cordes, Basse synthé, Flûte, Clarinette, Marimba, Vibraphone, Carillon et Nappe
   (échantillons légers tirés de la banque TimGM6mb) ; Synthé et Chiptune (synthétiseur calculé dans le navigateur).
-- **Mélange** : dans la vue **Mixer**, sous « Instruments de la mélodie », un curseur par instrument qui joue dans la mélodie (plus celui de la palette, pour le régler avant de poser des cases), à la couleur de l'instrument. De 0 à 150 % ; 100 = niveau d'origine. Le curseur « Mélodie » reste le niveau général de l'ensemble. Relâcher un curseur fait entendre l'instrument à son nouveau niveau ; les niveaux sont enregistrés avec le reste.
+- **Mélange** : dans l'onglet **Mixage** de la colonne de gauche, sous « Instruments de la mélodie », un curseur par instrument qui joue dans la mélodie (plus celui de la palette, pour le régler avant de poser des cases), à la couleur de l'instrument. De 0 à 150 % ; 100 = niveau d'origine. Le curseur « Mélodie » reste le niveau général de l'ensemble. Relâcher un curseur fait entendre l'instrument à son nouveau niveau ; les niveaux sont enregistrés avec le reste.
   Chaque instrument a aussi ses boutons **M** (couper) et **S** (l'écouter seul), comme les pistes de batterie : plusieurs solos s'additionnent, la ligne d'un instrument coupé ou hors solo s'estompe, et le son déjà parti (une nappe tenue) s'arrête aussitôt. Le solo ne concerne que les instruments de la mélodie, pas la batterie. Un solo laissé sur un instrument qui n'a plus aucune note est ignoré. Coupures et solos sont enregistrés avec le reste.
 - Les anciennes sauvegardes sont reprises : leurs cases prennent l'instrument qui était alors choisi (elles forment la ligne principale).
 - « Au hasard », « Générer » et « Vider » remplacent toute la mélodie, couches comprises.
@@ -240,21 +258,34 @@ Bouton **Exporter** (en haut à gauche). On choisit la durée : le nombre de mes
 - Une case = un pas. Clic (ou doigt) pour poser/retirer ; glisser le long d'une ligne pour peindre.
 - Mélodie : des cases voisines d'un même instrument sur une même ligne forment une seule note tenue.
 - Clic sur le nom d'une piste ou d'une note : on l'entend.
-- M = couper la piste, S = l'écouter seule (vue Mixer). Barre d'espace = jouer/arrêter.
-- Tempo et Tap : en-tête. Style, subdivision, swing, humanisation : colonne de gauche (onglet Rythme). Volumes : vue Mixer.
+- M = couper la piste, S = l'écouter seule (onglet Mixage). Barre d'espace = jouer/arrêter.
+- Tempo et Tap : en-tête. Style, subdivision, swing, humanisation : colonne de gauche (onglet Rythme). Volumes : onglet Mixage.
   Sur téléphone, bandeau « Réglages » à déplier.
 - Tout est enregistré automatiquement dans le navigateur (le motif reste au prochain lancement).
 
-## Annuler / refaire, projets, export / import
+## Annuler / refaire, sauvegardes, export / import
+
+La gestion des sauvegardes reprend celle de Chord Scales (mêmes fenêtres, mêmes règles ; `app/saved-library.js` et `app/saved-sync.js` en viennent).
 
 - **Annuler ↶ / Refaire ↷** (en haut à gauche) : ⌘Z ou Ctrl+Z pour annuler, ⇧⌘Z, Ctrl+Maj+Z ou Ctrl+Y pour refaire. Cela couvre tout : cases, réglages de pas, tempo,
   volumes, gamme, mélange, sons édités, ouverture d'un projet… Les gestes rapprochés (glisser un curseur, peindre plusieurs cases) ne font qu'une étape ;
   80 étapes sont gardées, le temps de la session (elles s'effacent en rechargeant la page). L'instrument choisi dans la palette n'est pas une étape.
-- **Projets** (bouton disquette) : enregistrer le projet en cours sous un nom, le rouvrir, le renommer, le supprimer. Ils sont gardés dans le navigateur.
-  Ouvrir un projet remplace le projet en cours, mais c'est une étape comme une autre : « Annuler » le ramène.
-- **Exporter ce projet** : télécharge un fichier `.sequenceur.json` (à garder, envoyer, ouvrir sur un autre appareil). **Importer un fichier…** le rouvre
-  (là encore, « Annuler » revient en arrière). **Exporter tous les projets** fait une seule sauvegarde de la liste ; l'importer ajoute ses projets à la liste.
-- **Nouveau projet** : grilles vides (les 8 patterns) et chanson vide ; les sons (patchs des instruments) et l'humanisation sont conservés.
+- **Le projet en cours** est gardé automatiquement dans le navigateur, avec son titre : il se retrouve au prochain lancement.
+- **Disquette** (à côté du titre) ou ⌘S : enregistre le projet sous son titre (sans titre : le nom est demandé). Changer le titre d'un projet sauvegardé renomme sa sauvegarde.
+- **Sauvegardes** (bouton de l'en-tête) : une fenêtre flottante, qu'on déplace en glissant sa barre de titre (feuille du bas sur téléphone).
+  - *Sauvegarder « titre »*, *＋ Sauvegarder sous…*, *＋ Nouveau projet* (grilles vides et chanson vide ; sons, volumes et tempo gardés), *↓ Importer un fichier…* ;
+  - la liste des projets : un clic l'ouvre (ce qui est une étape d'« Annuler ») ; **recherche** (sans tenir compte des accents ; Entrée ouvre le premier trouvé) ;
+  - **dossiers** : « ＋ Dossier », bouton dossier d'un projet (ou glisser le projet sur un dossier) pour le ranger, ✎ renommer, × supprimer un dossier
+    (ses projets reviennent dans « Sans dossier ») ;
+  - **Copie de sécurité** : *Tout exporter* (tous les projets et leurs dossiers dans un fichier `beat-it-sauvegardes-AAAA-MM-JJ.json`) et *Restaurer…*
+    (ajoute, sans rien écraser : un projet identique est ignoré, un projet différent du même nom est ajouté sous un autre nom) ;
+  - **Synchronisation** entre appareils : *avec un fichier* (iCloud Drive, Dropbox… : 1. Lire le fichier, 2. Enregistrer) ou *automatique avec GitHub*
+    (dépôt privé et jeton, comme dans Chord Scales ; « Copier le code » pour l'activer sur un autre appareil). La version la plus récente de chaque projet l'emporte.
+- **Exporter** : *Projet (.json)* (tout le projet, à garder ou partager), *Son (.wav)* (le mix, ou une piste par fichier dans un .zip) ou *MIDI (.mid)* ;
+  « Nom du fichier » reprend le titre du morceau.
+- **Importer** : un projet (.json) s'ajoute aux sauvegardes et s'ouvre ; une copie de sécurité se restaure ; les fichiers des anciennes versions
+  (`.sequenceur.json`, « tous les projets ») sont acceptés.
+- Les projets enregistrés avec l'ancienne fenêtre « Projets » sont repris automatiquement dans les sauvegardes.
 
 ## Contenu
 
@@ -266,7 +297,10 @@ app/
   sequencer.js          la grille, la lecture, les réglages
   audio-engine.js       le son (batterie synthétisée, échantillons, synthé, notes FM) et la liste des instruments (TIMBRES) ; SeqAudio.create() en fabrique d'autres moteurs, pour l'export
   editor.js             l'éditeur de son (fenêtre « Éditer le son »)
-  projects.js           la fenêtre « Projets » (enregistrer, rouvrir, exporter, importer)
+  projects.js           titre du morceau, disquette, fenêtre « Sauvegardes » (dossiers, copie de sécurité, synchronisation), import
+  saved-library.js      sauvegardes : dossiers, recherche, copie de sécurité (repris de Chord Scales)
+  saved-sync.js         synchronisation des sauvegardes par fichier ou dépôt GitHub (repris de Chord Scales)
+  shortcuts.js          raccourcis clavier personnalisables (moteur de Chord Scales)
   export.js             la fenêtre « Exporter » : rendu WAV hors ligne, pistes séparées (.zip), fichier MIDI (+ export.test.js : « node app/export.test.js »)
   theory.js             gammes et noms de notes (+ theory.test.js : « node app/theory.test.js »)
   style.css             la mise en forme

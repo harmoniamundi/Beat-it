@@ -38,6 +38,9 @@ const SHELL_FILES = [
     'app/theory.js',
     'app/audio-engine.js',
     'app/editor.js',
+    'app/saved-library.js',
+    'app/saved-sync.js',
+    'app/shortcuts.js',
     'app/projects.js',
     'app/export.js',
     'app/sequencer.js'

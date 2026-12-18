@@ -1,5 +1,5 @@
-// export.js — fenêtre « Exporter » du Séquenceur pas à pas : fichier audio WAV (le mix, ou une piste par fichier dans un .zip)
-// et fichier MIDI (.mid).
+// export.js — fenêtre « Exporter » du Séquenceur pas à pas, sur le modèle de Chord Scales : on choisit quoi exporter
+// (le projet en .json, le son en .wav — le mix, ou une piste par fichier dans un .zip —, ou le MIDI), puis le nom du fichier.
 //
 // Principe : sequencer.js « joue » la mesure (ou la chanson) à blanc et note chaque coup (record) : instant, hauteur, force,
 // instrument. Le même relevé sert ensuite à tout : le rendu audio hors ligne (chaque piste séparée rejoue exactement les mêmes
@@ -8,7 +8,7 @@
 // et ne dérange pas la lecture. Les pistes séparées sont rendues sans le compresseur général de l'appli, pour qu'on puisse
 // les mixer librement ailleurs (le mix, lui, le garde).
 //
-// Exporter.init({ record({ bars, human }), engineOptions(), info() }) puis Exporter.open().
+// Exporter.init({ record({ bars, human }), engineOptions(), info(), projectFile(nom), fileBase() }) puis Exporter.open().
 //   record → { events, bars, seconds, bpm, song } ; events : { k: 'd', track, drum, when, vel, fx } (batterie)
 //   ou { k: 'n', midi, when, dur, vel, fx, key, trim } (note de la mélodie)
 
@@ -17,8 +17,11 @@ const Exporter = (() => {
 
     const SR = 44100, TAIL = 2.5, MAX_SEC = 600, PPQ = 480;
     let deps = null, root = null, opener = null, busy = false;
-    let bars = 4, bits = 24, fold = true;
-    let msgEl, infoEl, loopBox, barsSeg, bitsSeg, foldChk, songNote, btnMix, btnStems, btnMidi;
+    const PREFS = 'beatit-export-v1';
+    let bars = 4, bits = 24, fold = true, kind = 'project', audioMode = 'mix';
+    try { const p = JSON.parse(localStorage.getItem(PREFS)) || {}; if (['project', 'audio', 'midi'].indexOf(p.kind) !== -1) kind = p.kind; if (p.audioMode === 'stems') audioMode = 'stems'; if ([16, 24, 32].indexOf(p.bits) !== -1) bits = p.bits; if ([1, 2, 4, 8, 16].indexOf(p.bars) !== -1) bars = p.bars; } catch (e) { /* défauts */ }
+    const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ kind, audioMode, bits, bars })); } catch (e) { /* ignoré */ } };
+    let msgEl, infoEl, loopBox, barsSeg, bitsSeg, foldChk, songNote, goBtn, nameEl, kindSeg, modeSeg, durBox, audioBox, noteEl, nameEdited = false;
 
     const h = (tag, cls, text) => {
         const e = document.createElement(tag);
@@ -211,12 +214,23 @@ const Exporter = (() => {
     }
     function refreshInfo() {
         const p = plan();
+        kindSeg.querySelectorAll('button').forEach(b => { const on = b.dataset.v === kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        modeSeg.querySelectorAll('button').forEach(b => { const on = b.dataset.v === audioMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        durBox.hidden = kind === 'project';
+        audioBox.hidden = kind !== 'audio';
+        foldChk.parentElement.hidden = p.info.song || kind !== 'audio';
+        goBtn.textContent = kind === 'project' ? 'Exporter le projet' : kind === 'midi' ? 'Exporter le MIDI' : audioMode === 'stems' ? 'Exporter les pistes' : 'Exporter le son';
+        noteEl.textContent = kind === 'project'
+            ? 'Le fichier contiendra tout le projet : les 8 patterns, la chanson, la gamme, les instruments et leurs sons, les volumes, le tempo et le swing. Le fichier .json peut être importé dans une autre copie de l’appli (bouton « Importer »).'
+            : kind === 'midi' ? 'Batterie sur le canal 10, un canal par instrument de la mélodie. Le swing y est inscrit ; l’humanisation, non.'
+            : audioMode === 'stems' ? 'Un WAV par piste de batterie et par instrument de la mélodie, dans un .zip, pour les mixer dans votre logiciel (sans le compresseur général). Le rendu tient compte des coupures (M), des solos (S), des volumes, des sons édités et de l’humanisation.'
+            : 'Un fichier WAV du mix, avec le compresseur général de l’appli. Le rendu tient compte des coupures (M), des solos (S), des volumes, des sons édités et de l’humanisation.';
         loopBox.hidden = p.info.song;
         songNote.hidden = !p.info.song;
         songNote.textContent = p.info.song ? 'Mode Chanson : toute la chanson est exportée une fois (' + p.info.songBars + ' mesure' + (p.info.songBars > 1 ? 's' : '') + ').' : '';
         foldChk.parentElement.hidden = p.info.song;
         const bytes = (p.seconds + (p.info.song || !fold ? TAIL : 0)) * SR * 2 * (bits / 8);
-        infoEl.textContent = 'Durée : ' + fmtSec(p.seconds) + ' · mix ≈ ' + fmtMo(bytes) + ' · tempo ' + p.info.bpm + ' BPM';
+        infoEl.textContent = 'Durée : ' + fmtSec(p.seconds) + (kind === 'audio' ? ' · mix ≈ ' + fmtMo(bytes) : '') + ' · tempo ' + p.info.bpm + ' BPM';
         [barsSeg, bitsSeg].forEach(seg => seg.querySelectorAll('button').forEach(b => {
             const on = seg === barsSeg ? +b.dataset.v === bars : +b.dataset.v === bits;
             b.classList.toggle('on', on);
@@ -225,11 +239,25 @@ const Exporter = (() => {
     }
     function setBusy(on) {
         busy = on;
-        [btnMix, btnStems, btnMidi].forEach(b => { b.disabled = on; });
+        if (goBtn) goBtn.disabled = on;
     }
+    function exportProject() {
+        const name = baseName();
+        save(name + '.json', deps.projectFile(nameEl.value.trim() || name));
+        say('Projet exporté : « ' + name + '.json ». Il s’ouvre dans une autre copie de l’appli avec « Importer ».');
+    }
+    function runExport() {
+        if (busy) return;
+        if (kind === 'project') exportProject();
+        else if (kind === 'midi') exportMidi();
+        else if (audioMode === 'stems') exportStems();
+        else exportMix();
+    }
+    function setKind(k) { kind = k; savePrefs(); say(''); refreshInfo(); }
+    // Nom du fichier : celui du champ (le titre du morceau par défaut), sans les caractères refusés par les systèmes de fichiers
     function baseName() {
-        const p = plan();
-        return slug('sequenceur-' + p.info.bpm + 'bpm');
+        const v = (nameEl && nameEl.value || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\.(json|wav|mid|zip)$/i, '').trim();
+        return v || (deps.fileBase ? deps.fileBase() : 'sequenceur');
     }
     function tooLong(p) {
         if (p.seconds > MAX_SEC) { say('Trop long (' + fmtSec(p.seconds) + ') : l’export est limité à ' + fmtSec(MAX_SEC) + '. Choisissez moins de mesures.', true); return true; }
@@ -250,7 +278,7 @@ const Exporter = (() => {
             const keepTail = p.info.song || !fold;
             if (!keepTail) r = foldTail(r.l, r.r, Math.min(loopFrames, r.l.length));
             const w = encodeWav(r.l, r.r, bits, true);
-            save(baseName() + '-' + p.bars + (p.bars > 1 ? 'mesures' : 'mesure') + '.wav', new Blob([w.buf], { type: 'audio/wav' }));
+            save(baseName() + '.wav', new Blob([w.buf], { type: 'audio/wav' }));
             say('Mix exporté (WAV ' + bits + ' bits' + (bits === 32 ? ' flottants' : '') + ', ' + fmtSec(r.l.length / SR) + ')' + (w.scaled ? ' · niveau ramené à −0,2 dB pour éviter la saturation' : '') + '.');
         } catch (e) {
             say('Export impossible : ' + (e && e.message ? e.message : e), true);
@@ -297,7 +325,7 @@ const Exporter = (() => {
         try {
             const rec = deps.record({ bars: p.bars, human: false });
             if (!rec.events.length) { say('Rien à exporter : aucune piste ne joue (pistes coupées, ou motif vide).', true); setBusy(false); return; }
-            save(baseName() + '-' + p.bars + (p.bars > 1 ? 'mesures' : 'mesure') + '.mid', midiBlob(rec, p.info));
+            save(baseName() + '.mid', midiBlob(rec, p.info));
             say('Fichier MIDI exporté : batterie sur le canal 10, un canal par instrument de la mélodie. Le swing y est inscrit ; l’humanisation, non.');
         } catch (e) {
             say('Export impossible : ' + (e && e.message ? e.message : e), true);
@@ -318,26 +346,38 @@ const Exporter = (() => {
         return s;
     }
     function build() {
-        root = h('div', 'proj-back');
+        root = h('div', 'proj-back exp-back');
         root.hidden = true;
-        const box = h('section', 'proj');
+        const box = h('section', 'proj exp-card');
         box.setAttribute('role', 'dialog');
         box.setAttribute('aria-modal', 'true');
         box.setAttribute('aria-labelledby', 'expTitle');
 
         const head = h('div', 'insp-head');
-        const title = h('strong', null, 'Exporter');
+        const title = h('strong', 'exp-title', 'Exporter');
         title.id = 'expTitle';
         const x = h('button', 'insp-x', '✕');
         x.type = 'button';
+        x.title = 'Fermer (Échap)';
         x.setAttribute('aria-label', 'Fermer');
         x.addEventListener('click', () => close());
         head.append(title, x);
 
-        const dur = h('div', 'fx');
-        dur.append(h('span', 'lbl', 'Durée'));
+        // Quoi exporter
+        kindSeg = h('div', 'seg exp-kind');
+        kindSeg.setAttribute('role', 'group');
+        kindSeg.setAttribute('aria-label', 'Que faut-il exporter ?');
+        [['project', 'Projet (.json)', 'Tout le projet, pour le rouvrir ou le partager'], ['audio', 'Son (.wav)', 'Le son du morceau, en fichier audio'], ['midi', 'MIDI (.mid)', 'Les notes, pour un logiciel de musique']].forEach(([v, t, ti]) => {
+            const b = btn(t, '', () => setKind(v), ti);
+            b.dataset.v = v;
+            kindSeg.append(b);
+        });
+
+        // Durée (son et MIDI)
+        durBox = h('div', 'fx');
+        durBox.append(h('span', 'lbl', 'Durée'));
         loopBox = h('div', 'fx');
-        barsSeg = seg('Nombre de mesures', [1, 2, 4, 8, 16], v => v + (v > 1 ? ' mesures' : ' mesure'), null, v => { bars = v; });
+        barsSeg = seg('Nombre de mesures', [1, 2, 4, 8, 16], v => v + (v > 1 ? ' mesures' : ' mesure'), null, v => { bars = v; savePrefs(); });
         loopBox.append(barsSeg);
         songNote = h('p', 'hint');
         const foldLab = h('label', 'chk');
@@ -347,26 +387,42 @@ const Exporter = (() => {
         foldChk.addEventListener('change', () => { fold = foldChk.checked; refreshInfo(); });
         foldLab.append(foldChk, document.createTextNode(' Boucle parfaite : la fin des sons (échos, réverbération) revient au début'));
         infoEl = h('p', 'hint');
-        dur.append(loopBox, songNote, foldLab, infoEl);
+        durBox.append(loopBox, songNote, foldLab, infoEl);
 
-        const audio = h('div', 'fx');
-        audio.append(h('span', 'lbl', 'Audio (WAV)'));
-        bitsSeg = seg('Format', [16, 24, 32], v => v === 32 ? '32 bits flottants' : v + ' bits', null, v => { bits = v; });
-        btnMix = btn('Exporter le mix', 'btn-sm btn-gen', exportMix, 'Un fichier WAV, avec le compresseur général de l’appli');
-        btnStems = btn('Une piste par fichier (.zip)', 'btn-sm', exportStems, 'Un WAV par piste de batterie et par instrument de la mélodie, pour les mixer dans votre logiciel (sans le compresseur général)');
-        const row = h('div', 'proj-files');
-        row.append(btnMix, btnStems);
-        audio.append(bitsSeg, row, h('p', 'hint', 'Le rendu tient compte des coupures (M), des solos (S), des volumes, des sons édités et de l’humanisation. Un coup tiré au sort par une probabilité est tiré une fois pour toutes dans l’export.'));
+        // Son : mix ou une piste par fichier, format
+        audioBox = h('div', 'fx');
+        audioBox.append(h('span', 'lbl', 'Son'));
+        modeSeg = h('div', 'seg');
+        modeSeg.setAttribute('role', 'group');
+        modeSeg.setAttribute('aria-label', 'Contenu du son');
+        [['mix', 'Le mix (.wav)'], ['stems', 'Une piste par fichier (.zip)']].forEach(([v, t]) => {
+            const b = btn(t, '', () => { audioMode = v; savePrefs(); refreshInfo(); });
+            b.dataset.v = v;
+            modeSeg.append(b);
+        });
+        bitsSeg = seg('Format', [16, 24, 32], v => v === 32 ? '32 bits flottants' : v + ' bits', null, v => { bits = v; savePrefs(); });
+        audioBox.append(modeSeg, bitsSeg);
 
-        const midi = h('div', 'fx');
-        midi.append(h('span', 'lbl', 'MIDI'));
-        btnMidi = btn('Exporter en MIDI (.mid)', 'btn-sm', exportMidi, 'Batterie sur le canal 10, un canal par instrument de la mélodie');
-        midi.append(btnMidi);
+        // Nom du fichier (le titre du morceau par défaut)
+        const field = h('label', 'exp-field');
+        field.append(h('span', null, 'Nom du fichier'));
+        nameEl = h('input', 'exp-input');
+        nameEl.type = 'text';
+        nameEl.maxLength = 80;
+        nameEl.autocomplete = 'off';
+        nameEl.addEventListener('input', () => { nameEdited = true; });
+        nameEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runExport(); } });
+        field.append(nameEl);
 
+        noteEl = h('p', 'hint exp-note');
         msgEl = h('p', 'proj-msg');
         msgEl.setAttribute('role', 'status');
 
-        box.append(head, dur, audio, midi, msgEl);
+        const acts = h('div', 'exp-actions');
+        goBtn = btn('Exporter', 'btn-sm btn-go', runExport);
+        acts.append(btn('Fermer', 'btn-sm', () => close()), goBtn);
+
+        box.append(head, kindSeg, durBox, audioBox, field, noteEl, msgEl, acts);
         root.append(box);
         root.addEventListener('pointerdown', e => { if (e.target === root) close(); });
         root.addEventListener('keydown', e => {
@@ -380,10 +436,13 @@ const Exporter = (() => {
         if (!root) build();
         opener = document.activeElement;
         say('');
+        if (!nameEdited || !nameEl.value.trim()) nameEl.value = deps.fileBase ? deps.fileBase() : 'sequenceur';
+        nameEdited = false;
         refreshInfo();
         root.hidden = false;
         document.body.classList.add('proj-open');
-        root.querySelector('.insp-x').focus();
+        nameEl.focus();
+        nameEl.select();
     }
     function close() {
         if (!root || root.hidden) return;

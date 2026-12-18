@@ -798,6 +798,7 @@ function buildAll() {
     shownTick = -1;
     buildDrums();
     buildMelody();
+    if (typeof foldInsSig !== 'undefined') renderFoldIns();       // autre pattern : ses instruments
 }
 
 function refreshDrumSteps() {
@@ -839,6 +840,8 @@ function paintMelCell(l, r, i, btn) {
 }
 function refreshAudible() {
     dRows.forEach((row, i) => row.classList.toggle('silent', !audible(DRUMS[i].id)));
+    const dm = document.getElementById('drumMix');            // la table de mixage de la batterie suit aussi
+    if (dm) dm.querySelectorAll('.drum-row').forEach(row => row.classList.toggle('silent', !audible(DRUMS[+row.dataset.t].id)));
 }
 
 /* ---------- Tête de lecture ---------- */
@@ -977,6 +980,7 @@ function renderAll() {
     renderDiv();
     renderPreset();
     renderVolumes();
+    renderDrumMix();
     renderHum();
     renderTie();
     renderMelodyControls();
@@ -1727,8 +1731,7 @@ function renderInstruments() {
     });
     $('insName').textContent = def.label;
     $('insName').style.setProperty('--ic', def.color);
-    $('foldInsName').textContent = def.label;                     // rappel de l'instrument quand les réglages sont repliés
-    $('foldIns').style.setProperty('--ic', def.color);
+    renderFoldIns();
     const o = state.insOct[k] || 0;
     $('insOctOut').value = (o > 0 ? '+' : o < 0 ? '−' : '') + Math.abs(o);
 }
@@ -1742,6 +1745,94 @@ function usedInstruments() {
     }));
     return Object.keys(SeqAudio.TIMBRES).filter(k => used.has(k));
 }
+// Pistes de batterie dans l'onglet Mixage : nom (un clic l'écoute), M, S, volume
+const drumMixEl = $('drumMix');
+function renderDrumMix() {
+    if (!drumMixEl.children.length) {
+        DRUMS.forEach((dr, ti) => {
+            const row = el('div', 'vrow ins-row drum-row');
+            row.dataset.t = ti;
+            row.dataset.fam = dr.fam;
+            const name = el('button', 'ins-name');
+            name.type = 'button';
+            name.title = 'Écouter';
+            name.append(el('i', 'dot'), el('span', null, dr.name));
+            const inp = el('input', 'rng');
+            inp.type = 'range'; inp.min = 0; inp.max = 100; inp.step = 1;
+            inp.setAttribute('aria-label', 'Volume : ' + dr.name);
+            const out = el('output');
+            const m = el('button', 'ms m', 'M');
+            m.type = 'button'; m.title = 'Couper la piste'; m.setAttribute('aria-label', 'Couper : ' + dr.name);
+            const so = el('button', 'ms s', 'S');
+            so.type = 'button'; so.title = 'Écouter seule'; so.setAttribute('aria-label', 'Solo : ' + dr.name);
+            row.append(name, inp, out, m, so);
+            drumMixEl.append(row);
+        });
+    }
+    drumMixEl.querySelectorAll('.drum-row').forEach(row => {
+        const id = DRUMS[+row.dataset.t].id, inp = row.querySelector('input');
+        if (document.activeElement !== inp) inp.value = state.vol[id];
+        row.querySelector('output').textContent = String(state.vol[id]);
+        paintRange(inp);
+        row.querySelector('.ms.m').setAttribute('aria-pressed', state.mute[id] ? 'true' : 'false');
+        row.querySelector('.ms.s').setAttribute('aria-pressed', state.solo[id] ? 'true' : 'false');
+        row.classList.toggle('silent', !audible(id));
+    });
+}
+drumMixEl.addEventListener('click', e => {
+    const row = e.target.closest('.drum-row');
+    if (!row) return;
+    const ti = +row.dataset.t, id = DRUMS[ti].id, ms = e.target.closest('.ms');
+    if (ms) {
+        const k = ms.classList.contains('m') ? 'mute' : 'solo';
+        state[k][id] = !state[k][id];
+        refreshAudible();
+        renderDrumMix();
+        save();
+    } else if (e.target.closest('.ins-name')) auditionDrum(ti);
+});
+drumMixEl.addEventListener('input', e => {
+    const row = e.target.closest('.drum-row');
+    if (!row || !e.target.matches('input')) return;
+    const id = DRUMS[+row.dataset.t].id;
+    state.vol[id] = clamp(+e.target.value, 0, 100);
+    SeqAudio.setTrackVolume(id, state.vol[id] / 100);
+    row.querySelector('output').textContent = String(state.vol[id]);
+    paintRange(e.target);
+    save();
+});
+drumMixEl.addEventListener('change', e => {      // au relâchement, on entend la piste à son nouveau niveau
+    const row = e.target.closest('.drum-row');
+    if (row && e.target.matches('input')) auditionDrum(+row.dataset.t);
+});
+
+// Ligne de résumé de la mélodie : tous les instruments présents dans la grille affichée (toutes couches), et celui des
+// cases s'il n'y est pas encore ; celui des cases est mis en avant. Un clic en fait l'instrument des cases (comme la palette).
+let foldInsSig = '';
+function renderFoldIns() {
+    const box = $('foldIns'), used = new Set();
+    state.mel.forEach(grid => { for (let r = 0; r < rowsInfo.length; r++) for (let i = 0; i < state.div; i++) if (grid[r] && grid[r][i]) used.add(grid[r][i]); });
+    const keys = Object.keys(SeqAudio.TIMBRES).filter(k => used.has(k) || k === state.timbre);
+    const sig = keys.join(',') + '|' + state.timbre + '|' + [...used].join(',');
+    if (sig === foldInsSig) return;
+    foldInsSig = sig;
+    box.textContent = '';
+    keys.forEach(k => {
+        const def = SeqAudio.TIMBRES[k], b = el('button', 'fold-chip' + (k === state.timbre ? ' on' : '') + (used.has(k) ? '' : ' unused'));
+        b.type = 'button';
+        b.dataset.ins = k;
+        b.style.setProperty('--ic', def.color);
+        b.title = k === state.timbre ? def.label + ' : instrument des cases' + (used.has(k) ? '' : ' (pas encore dans la grille)') : def.label + ' — cliquer pour poser des cases de cet instrument';
+        b.setAttribute('aria-pressed', k === state.timbre ? 'true' : 'false');
+        b.append(el('span', 'dot'), el('span', null, def.label));
+        box.append(b);
+    });
+}
+$('foldIns').addEventListener('click', e => {
+    const b = e.target.closest('.fold-chip');
+    if (b && b.dataset.ins !== state.timbre) setInstrument(b.dataset.ins);
+});
+
 function renderMixer() {
     const keys = usedInstruments(), sig = keys.join(',');
     mixKeys = keys;
@@ -1958,10 +2049,6 @@ document.addEventListener('keydown', e => {
     }
     if (e.key === 'Escape' && sel) { closeInspector(); return; }
     if (e.key === 'Escape' && fsMode) { setFs(''); return; }
-    if (e.code === 'Space' && (!document.activeElement || document.activeElement === document.body)) {
-        e.preventDefault();
-        toggle();
-    }
 });
 
 // Pastille d'état du chargement des sons de la mélodie
@@ -2001,7 +2088,9 @@ function commitHistory() {
     updateHistUI();
     refreshPatHas();
     refreshSongTies();
+    renderFoldIns();
     if (view === 'arrange') renderArr();
+    if (typeof Projects !== 'undefined') Projects.refreshSaveButton();      // disquette : bleue dès qu'il y a des changements
 }
 function save() {
     clearTimeout(saveT);
@@ -2054,6 +2143,7 @@ function stepHistory(d) {
     if (!applyData(JSON.parse(hist[n]), true)) return;
     hi = n;
     updateHistUI();
+    if (typeof Projects !== 'undefined') Projects.refreshSaveButton();
 }
 // Ouvre un projet : c'est une étape de l'historique comme une autre, on peut donc l'annuler.
 function openData(data) {
@@ -2078,6 +2168,8 @@ function projectSummary(d) {
 
 Exporter.init({
     record: recordEvents,
+    projectFile: name => Projects.projectFile(name),
+    fileBase: () => Projects.fileBase(),
     // Ce qu'il faut au moteur d'export pour sonner comme l'appli : sons édités et volumes
     engineOptions: () => {
         const track = {};
@@ -2094,13 +2186,14 @@ Exporter.init({
     }
 });
 $('expBtn').addEventListener('click', () => Exporter.open());
-Projects.init({
+// Sauvegardes (projects.js) : lancées au démarrage, une fois le projet en cours relu (voir plus bas)
+const projectDeps = {
     getData: () => JSON.parse(JSON.stringify(state)),
     open: openData,
     blank: () => openData(blankData()),
-    summary: projectSummary
-});
-$('projBtn').addEventListener('click', () => Projects.open());
+    summary: projectSummary,
+    isPlaying: () => playing
+};
 $('undo').addEventListener('click', () => stepHistory(-1));
 $('redo').addEventListener('click', () => stepHistory(1));
 
@@ -2340,14 +2433,14 @@ $('songEdit').addEventListener('click', e => {
     save();
 });
 
-/* ---------- Vues : Composer · Mixer · Arranger ---------- */
-// Composer : patterns + chanson (une barre), batterie, mélodie. Mixer : volumes généraux, instruments de la mélodie (niveau, M, S,
-// éditeur de son), pistes de batterie (niveau, M, S). Arranger : les 8 patterns en vignettes, la chanson et les réglages de ses étapes.
+/* ---------- Vues : Composer · Arranger ---------- */
+// Composer : patterns + chanson (une barre), batterie, mélodie. Arranger : les 8 patterns en vignettes, la chanson et les réglages
+// de ses étapes. Le mixage est dans la colonne de gauche (onglet Mixage), visible avec les grilles.
 // Réglage de l'outil (pas du morceau) : gardé dans le navigateur.
 const VIEW_KEY = 'sequenceur-vue-v1';
 let view = 'compose';
 function setView(v, remember) {
-    v = ['compose', 'mix', 'arrange'].indexOf(v) !== -1 ? v : 'compose';
+    v = v === 'arrange' ? 'arrange' : 'compose';
     if (sel && v !== 'compose') closeInspector();
     if (v !== 'compose') { setEditing(false); setAccMode(false); }
     view = v;
@@ -2452,7 +2545,7 @@ arrGridEl.addEventListener('click', e => {
     try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { st = {}; }
     const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignoré */ } };
     function tab(t) {
-        t = t === 'options' ? 'options' : 'rythme';
+        t = ['rythme', 'mix', 'options'].indexOf(t) !== -1 ? t : 'rythme';
         st.tab = t;
         $('asideTabs').querySelectorAll('[data-tab]').forEach(b => {
             const on = b.dataset.tab === t;
@@ -2530,6 +2623,217 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus()
     cb.addEventListener('change', () => { set(cb.checked); try { localStorage.setItem(KEY, cb.checked ? '1' : '0'); } catch (e) { /* ignoré */ } });
 })();
 
+/* ---------- Raccourcis clavier (shortcuts.js, panneau ⌨ de l'en-tête) ---------- */
+// Même fonctionnement que dans Chord Scales : chaque action a une touche par défaut, modifiable ; les raccourcis ne jouent
+// pas pendant une saisie de texte. La sauvegarde (⌘S) marche partout, même pendant la saisie du titre.
+let kbModal = null, kbSwallowUp = null;
+function choosePattern(k) {
+    k = ((k % NPAT) + NPAT) % NPAT;
+    if (playing && followOn && state.songOn && state.song.length && k !== state.cur) setFollow(false);
+    setPattern(k);
+}
+function openAside(tabName) {
+    if (window.innerWidth >= 1024) { if (document.body.classList.contains('aside-closed')) $('asideBtn').click(); }
+    else if (!$('aside').classList.contains('open')) $('asideToggle').click();
+    if (tabName) { const b = $('asideTabs').querySelector('[data-tab="' + tabName + '"]'); if (b) b.click(); }
+}
+function cycleInstrument(d) {
+    const keys = Object.keys(SeqAudio.TIMBRES), i = keys.indexOf(state.timbre);
+    setInstrument(keys[(i + d + keys.length) % keys.length]);
+}
+const fsToggle = m => setFs(fsMode === m ? '' : m);
+function runShortcut(id) {
+    const click = x => { const b = $(x); if (b && !b.disabled) b.click(); };
+    const pm = /^pat(\d)$/.exec(id);
+    if (pm) { choosePattern(+pm[1] - 1); return; }
+    switch (id) {
+        case 'play': toggle(); break;
+        case 'tempoUp': setBpm(state.bpm + 5); break;
+        case 'tempoDown': setBpm(state.bpm - 5); break;
+        case 'tap': tap(); break;
+        case 'metro': click('clickOn'); break;
+        case 'countIn': click('countIn'); break;
+        case 'song': click('songToggle'); break;
+        case 'follow': if (state.songOn) click('songFollow'); break;
+        case 'patPrev': choosePattern(state.cur - 1); break;
+        case 'patNext': choosePattern(state.cur + 1); break;
+        case 'patCopy': copyPattern(state.cur); break;
+        case 'patPaste': pastePattern(state.cur); break;
+        case 'editSteps': if (view === 'compose') click('editDrums'); break;
+        case 'accents': if (view === 'compose') click('accMode'); break;
+        case 'drumGen': click('drumGen'); break;
+        case 'melGen': click('melGen'); break;
+        case 'drumRand': click('drumRand'); break;
+        case 'melRand': click('melRand'); break;
+        case 'melUp': click('melUp'); break;
+        case 'melDown': click('melDown'); break;
+        case 'insPrev': cycleInstrument(-1); break;
+        case 'insNext': cycleInstrument(1); break;
+        case 'viewCompose': setView('compose', true); break;
+        case 'viewArrange': setView('arrange', true); break;
+        case 'fsAll': fsToggle('all'); break;
+        case 'fsDrum': fsToggle('drum'); break;
+        case 'fsMel': fsToggle('mel'); break;
+        case 'foldDrums': if (view === 'compose') click('drumFold'); break;
+        case 'foldMel': if (view === 'compose') click('melSetFold'); break;
+        case 'aside': if (window.innerWidth >= 1024) click('asideBtn'); else click('asideToggle'); break;
+        case 'tabRythme': openAside('rythme'); break;
+        case 'tabMix': openAside('mix'); break;
+        case 'tabOptions': openAside('options'); break;
+        case 'save': Projects.saveByShortcut(); break;
+        case 'saveAs': Projects.saveAs(); break;
+        case 'saved': Projects.toggle(); break;
+        case 'export': Exporter.open(); break;
+        case 'import': Projects.pickImport(); break;
+        case 'title': { if (fsMode) setFs(''); const t = $('songTitle'); t.focus(); t.select(); break; }
+        case 'newProject': Projects.newProject(); break;
+    }
+}
+const KB_NON_TEXT = ['range', 'checkbox', 'radio', 'button', 'file', 'color'];
+document.addEventListener('keydown', e => {
+    if (kbModal || e.defaultPrevented || e.isComposing) return;
+    if (Exporter.isOpen() || SoundEditor.isOpen && SoundEditor.isOpen()) return;
+    // Sauvegarde (⌘S) : partout, même pendant une saisie (sinon le navigateur proposerait d'enregistrer la page)
+    const id0 = Shortcuts.kbActionForEvent(e, 'app');
+    if (id0 === 'save' || id0 === 'saveAs') { e.preventDefault(); if (!e.repeat) runShortcut(id0); return; }
+    const t = e.target;
+    if (t && t.closest && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.closest('[contenteditable="true"]'))) return;
+    if (t && t.tagName === 'INPUT' && KB_NON_TEXT.indexOf(t.type) === -1) return;
+    if (Projects.isOpen() && t && t.closest && t.closest('#savedModal')) return;
+    const combo = Shortcuts.kbCombo(e);
+    if (!combo) return;
+    // liste déroulante : ses lettres et ses flèches servent à choisir ; curseur : ses flèches le déplacent
+    if (t && t.tagName === 'SELECT' && !/^(Shift\+)?Space$|^(Mod|Alt)\+/.test(combo)) return;
+    if (t && t.tagName === 'INPUT' && t.type === 'range' && /^(Shift\+)?Arrow/.test(combo)) return;
+    if (t && t.closest && t.closest('#insPalette') && /^Arrow/.test(combo)) return;     // la palette garde ses flèches
+    const id = Shortcuts.kbActionForEvent(e, 'app');
+    if (!id) return;
+    e.preventDefault();
+    if (t && (t.tagName === 'BUTTON' || t.tagName === 'SELECT' || t.tagName === 'INPUT')) { try { t.blur(); } catch (er) { /* ignoré */ } }
+    kbSwallowUp = e.code || e.key;                  // Espace ne doit pas aussi « cliquer » le bouton qui avait le focus
+    if (e.repeat && ['tempoUp', 'tempoDown', 'patPrev', 'patNext', 'melUp', 'melDown', 'insPrev', 'insNext'].indexOf(id) === -1) return;
+    runShortcut(id);
+}, true);
+document.addEventListener('keyup', e => {
+    if (kbSwallowUp && (e.code || e.key) === kbSwallowUp) { e.preventDefault(); kbSwallowUp = null; }
+}, true);
+
+// Infobulles : chaque bouton qui a un raccourci l'affiche à la fin de son titre (« Générer … (G) »).
+const KB_TITLES = {
+    '#play': 'play', '#fsPlay': 'play', '#bpmUp': 'tempoUp', '#bpmDown': 'tempoDown', '#tap': 'tap', '#songToggle': 'song', '#songFollow': 'follow',
+    '#patCopy': 'patCopy', '#patPaste': 'patPaste', '#editDrums': 'editSteps', '#editMel': 'editSteps', '#accMode': 'accents',
+    '#drumGen': 'drumGen', '#melGen': 'melGen', '#drumRand': 'drumRand', '#melRand': 'melRand', '#melUp': 'melUp', '#melDown': 'melDown',
+    '#fsAllBtn': 'fsAll', '.fs-open[data-fs="drum"]': 'fsDrum', '.fs-open[data-fs="mel"]': 'fsMel', '#drumFold': 'foldDrums', '#melSetFold': 'foldMel',
+    '#asideBtn': 'aside', '#savedBtn': 'saved', '#expBtn': 'export', '#importBtn': 'import', '#songTitle': 'title',
+    '#viewTabs [data-view="compose"]': 'viewCompose', '#viewTabs [data-view="arrange"]': 'viewArrange'
+};
+let kbTitleObs = null;
+function kbDecorate(elm) {
+    if (!elm || !elm.dataset || !elm.dataset.kbAction) return;
+    const cur = elm.getAttribute('title') || '';
+    const base = elm._kbSuffix && cur.endsWith(elm._kbSuffix) ? cur.slice(0, -elm._kbSuffix.length) : cur;
+    const keys = elm.dataset.kbAction.split(',').map(i => Shortcuts.kbBinding(i)).filter(Boolean).map(c => Shortcuts.kbLabel(c));
+    const suffix = keys.length ? ` (${keys.join(' / ')})` : '';
+    elm._kbSuffix = suffix;
+    if (base + suffix !== cur) elm.setAttribute('title', base + suffix);
+}
+function applyShortcutTitles() {
+    if (!kbTitleObs && typeof MutationObserver !== 'undefined') kbTitleObs = new MutationObserver(list => list.forEach(m => kbDecorate(m.target)));
+    Object.keys(KB_TITLES).forEach(q => document.querySelectorAll(q).forEach(elm => {
+        elm.dataset.kbAction = KB_TITLES[q];
+        kbDecorate(elm);
+        if (kbTitleObs && !elm._kbObserved) { elm._kbObserved = true; kbTitleObs.observe(elm, { attributes: true, attributeFilter: ['title'] }); }
+    }));
+    document.querySelectorAll('#patBtns .pat-btn, #fsPats .pat-btn').forEach(b => {
+        const c = Shortcuts.kbBinding('pat' + (+b.dataset.p + 1));
+        b.title = 'Pattern ' + PAT_NAMES[+b.dataset.p] + (c ? ' (' + Shortcuts.kbLabel(c) + ')' : '');
+    });
+    Projects.refreshSaveButton();
+}
+function closeShortcutsPanel() {
+    const m = kbModal;
+    if (!m) return;
+    kbModal = null;
+    document.removeEventListener('keydown', m._onKey, true);
+    m.remove();
+    applyShortcutTitles();
+    $('kbBtn').focus();
+}
+function openShortcutsPanel() {
+    if (kbModal) return;
+    const S = Shortcuts;
+    const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const box = document.createElement('div');
+    box.className = 'kb-modal';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'kb-h');
+    let waiting = null;                               // action dont on attend la nouvelle touche
+    const groups = [];
+    S.KB_ACTIONS.forEach(a => { let g = groups.find(x => x.name === a.group); if (!g) groups.push(g = { name: a.group, list: [] }); g.list.push(a); });
+    const label = id => { const a = S.KB_ACTIONS.find(x => x.id === id); return a ? a.label : id; };
+    const render = (msg, isErr) => {
+        const rows = groups.map(g => `<h3 class="kb-group">${esc(g.name)}</h3>` + g.list.map(a => {
+            const c = S.kbBinding(a.id), custom = c !== a.def;
+            return `<div class="kb-row${waiting === a.id ? ' is-wait' : ''}"><span class="kb-name">${esc(a.label)}</span>
+                <button type="button" class="kb-key${custom ? ' is-custom' : ''}" data-kb="${a.id}" title="Cliquer puis appuyer sur la nouvelle touche (Échap : annuler ; Suppr. : aucun raccourci)">${waiting === a.id ? 'Appuyez sur une touche…' : esc(S.kbLabel(c))}</button>
+                <button type="button" class="kb-reset" data-kb-reset="${a.id}" title="Revenir à ${esc(S.kbLabel(a.def))}" aria-label="Revenir au raccourci par défaut"${custom ? '' : ' hidden'}>↺</button></div>`;
+        }).join('')).join('');
+        const fixed = S.KB_FIXED.map(([c, t]) => `<div class="kb-row is-fixed"><span class="kb-name">${esc(t)}</span><span class="kb-key">${esc(S.kbLabel(c))}</span></div>`).join('');
+        box.innerHTML = `<div class="kb-card">
+            <h2 id="kb-h">Raccourcis clavier</h2>
+            <p class="kb-p">Cliquez sur un raccourci puis appuyez sur la touche (ou la combinaison) voulue. Si elle servait déjà, l'autre action la perd. Les raccourcis ne jouent pas pendant la saisie de texte (le titre, la recherche) ; ⌘S sauvegarde partout. Réglage gardé sur cet appareil.</p>
+            <div class="kb-status${isErr ? ' is-error' : ''}" role="status" aria-live="polite">${msg ? esc(msg) : ''}</div>
+            <div class="kb-list">${rows}<h3 class="kb-group">Fixes</h3>${fixed}</div>
+            <div class="kb-actions">
+                <button type="button" class="kb-btn" data-kb-all="1">Tout rétablir</button>
+                <button type="button" class="kb-btn kb-btn-primary" data-kb-close="1">Fermer</button>
+            </div>
+        </div>`;
+        const w = waiting && box.querySelector(`[data-kb="${waiting}"]`);
+        if (w) w.focus();
+    };
+    box.addEventListener('click', ev => {
+        const b = ev.target.closest('button');
+        if (!b) return;
+        if (b.dataset.kbClose) { closeShortcutsPanel(); return; }
+        if (b.dataset.kbAll) { if (confirm('Rétablir tous les raccourcis par défaut ?')) { S.kbReset(); waiting = null; render('Raccourcis par défaut rétablis.'); } return; }
+        if (b.dataset.kbReset) { S.kbReset(b.dataset.kbReset); waiting = null; render(`« ${label(b.dataset.kbReset)} » : ${S.kbLabel(S.kbBinding(b.dataset.kbReset))}`); return; }
+        if (b.dataset.kb) { waiting = waiting === b.dataset.kb ? null : b.dataset.kb; render(waiting ? `Nouvelle touche pour « ${label(waiting)} » ?` : ''); }
+    });
+    box.addEventListener('pointerdown', ev => { if (ev.target === box) closeShortcutsPanel(); });
+    const onKey = ev => {
+        if (!kbModal) return;
+        if (!waiting) {
+            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeShortcutsPanel(); }
+            else if (ev.key !== 'Tab' && ev.key !== 'Enter' && ev.key !== ' ') ev.stopPropagation();
+            return;
+        }
+        if (ev.key === 'Tab') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const id = waiting;
+        if (ev.key === 'Escape') { waiting = null; render(''); return; }
+        if (ev.key === 'Delete' || ev.key === 'Backspace') { waiting = null; S.kbSet(id, ''); render(`« ${label(id)} » n'a plus de raccourci.`); return; }
+        const combo = S.kbCombo(ev);
+        if (!combo) return;                           // touche de modification seule : on attend la suite
+        const r = S.kbSet(id, combo);
+        if (!r.ok) { render(r.error, true); return; }
+        waiting = null;
+        render(`« ${label(id)} » : ${S.kbLabel(combo)}${r.replaced ? ` — retiré de « ${label(r.replaced)} »` : ''}`);
+    };
+    box._onKey = onKey;
+    document.addEventListener('keydown', onKey, true);
+    kbModal = box;
+    render('');
+    document.body.append(box);
+    const first = box.querySelector('.kb-btn-primary');
+    if (first) first.focus({ preventScroll: true });
+    const list = box.querySelector('.kb-card');
+    if (list) list.scrollTop = 0;
+}
+$('kbBtn').addEventListener('click', openShortcutsPanel);
+
 /* ---------- Faux plein écran ---------- */
 // 'all' : les deux grilles · 'drum' : la batterie seule · 'mel' : la mélodie seule · '' : affichage normal.
 // Rien d'autre que les grilles (et une barre fine : choix des grilles, patterns, lecture, sortie) ; la hauteur des cases
@@ -2583,10 +2887,13 @@ new MutationObserver(fitSoon).observe(melRowsEl, { childList: true });     // li
 new MutationObserver(fitSoon).observe(drumRowsEl, { childList: true });
 
 /* ---------- Démarrage ---------- */
+applyShortcutTitles();
 try { setView(localStorage.getItem(VIEW_KEY) || 'compose'); } catch (e) { setView('compose'); }
 load();
 syncAll();
 commitHistory();
+Projects.init(projectDeps);
+applyShortcutTitles();
 updatePlayUI();
 setEditing(false);
 })();

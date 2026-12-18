@@ -32,14 +32,20 @@
             <button type="button" id="redo" class="btn-ico" disabled title="Refaire (⇧⌘Z ou Ctrl+Y)" aria-label="Refaire">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 3 3 3-3 3"/><path d="M13.2 6H7a4 4 0 0 0 0 8h3"/></svg>
             </button>
-            <button type="button" id="projBtn" class="btn-ico btn-proj" title="Projets : enregistrer, ouvrir, exporter, importer" aria-label="Projets : enregistrer, ouvrir, exporter, importer" aria-haspopup="dialog">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2.5h8l3 3v8h-11z"/><path d="M5 2.5v3.5h5V2.5"/><path d="M5 13.5V9.5h6v4"/></svg>
-                <span class="btn-ico-label">Projets</span>
+            <button type="button" id="savedBtn" class="btn-ico btn-proj" title="Sauvegardes : projets enregistrés, dossiers, copie de sécurité, synchronisation" aria-label="Sauvegardes" aria-haspopup="dialog" aria-expanded="false">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg>
+                <span id="savedBtnLabel" class="btn-ico-label">Sauvegardes</span>
+                <span id="sgSyncDot" class="sg-dot" hidden aria-hidden="true"></span>
             </button>
             <button type="button" id="expBtn" class="btn-ico btn-proj" title="Exporter : fichier audio WAV, pistes séparées, MIDI" aria-label="Exporter : fichier audio WAV, pistes séparées, MIDI" aria-haspopup="dialog">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8"/><path d="m4.8 7 3.2 3.2L11.2 7"/><path d="M2.5 11.5v2h11v-2"/></svg>
                 <span class="btn-ico-label">Exporter</span>
             </button>
+            <button type="button" id="importBtn" class="btn-ico btn-proj import-btn" title="Importer un projet (fichier .json) : il s'ajoute aux sauvegardes et s'ouvre" aria-label="Importer un projet">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.5V2.5"/><path d="M4.8 5.7 8 2.5l3.2 3.2"/><path d="M2.5 11.5v2h11v-2"/></svg>
+                <span class="btn-ico-label">Importer</span>
+            </button>
+            <input type="file" id="importFile" accept=".json,application/json" hidden>
             <button type="button" id="fsAllBtn" class="btn-ico" data-fs="all" title="Plein écran : grilles de batterie et de mélodie" aria-label="Plein écran : grilles de batterie et de mélodie">
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6"/><path d="M10 2.5h3.5V6"/><path d="M13.5 10v3.5H10"/><path d="M6 13.5H2.5V10"/></svg>
             </button>
@@ -51,6 +57,7 @@
                 <span class="unit">BPM</span>
                 <button type="button" id="bpmUp" aria-label="Accélérer d'un battement par minute">+</button>
             </div>
+            <button type="button" id="kbBtn" class="btn-ico kb-open-btn" title="Raccourcis clavier : les voir et les personnaliser" aria-label="Raccourcis clavier">⌨</button>
             <button type="button" id="tap" class="btn-ico tap-btn" title="Tap tempo : tapez en rythme (4 fois ou plus)" aria-label="Tap tempo : tapez en rythme">Tap</button>
             <button type="button" id="play" class="btn-play" aria-label="Jouer ou arrêter (barre d'espace)">
                 <svg id="icoPlay" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3 1.5v11l9-5.5z"/></svg>
@@ -64,7 +71,7 @@
 
         <aside id="aside" class="aside">
             <button type="button" id="asideToggle" class="aside-toggle" aria-expanded="false" aria-controls="asideBody">
-                <span>Réglages : rythme et options</span>
+                <span>Réglages : rythme, mixage, options</span>
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>
             </button>
 
@@ -72,6 +79,7 @@
 
                 <div id="asideTabs" class="seg aside-tabs" role="tablist" aria-label="Réglages">
                     <button type="button" role="tab" data-tab="rythme">Rythme</button>
+                    <button type="button" role="tab" data-tab="mix">Mixage</button>
                     <button type="button" role="tab" data-tab="options">Options</button>
                 </div>
                 <div class="tab-pane" data-pane="rythme">
@@ -125,6 +133,31 @@
                 </div>
 
                 </div>
+                <div class="tab-pane" data-pane="mix" hidden>
+        <div class="block">
+                <span class="lbl">Volumes généraux</span>
+                <div class="vrow">
+                    <span>Batterie</span>
+                    <input id="volDrums" class="rng" type="range" min="0" max="100" step="1" value="80" aria-label="Volume de la batterie">
+                    <output id="volDrumsOut" for="volDrums">80</output>
+                </div>
+                <div class="vrow">
+                    <span>Mélodie</span>
+                    <input id="volMel" class="rng emerald" type="range" min="0" max="100" step="1" value="70" aria-label="Volume de la mélodie">
+                    <output id="volMelOut" for="volMel">70</output>
+                </div>
+                                </div>
+            
+                <div class="block">
+                    <span class="lbl">Instruments de la mélodie</span>
+                    <div id="insMix" class="ins-mix"></div>
+                    <p class="hint">Cliquez sur le nom d'un instrument pour éditer son son. M : couper, S : écouter seul.</p>
+                </div>
+                <div class="block">
+                    <span class="lbl">Pistes de batterie</span>
+                    <div id="drumMix" class="ins-mix drum-mix"></div>
+                </div>
+                </div>
                 <div class="tab-pane" data-pane="options" hidden>
 
                 <div class="block">
@@ -159,9 +192,17 @@
         <main id="main" class="main">
 
             <nav id="viewTabs" class="view-tabs" role="tablist" aria-label="Vues">
+                <div class="song-title-wrap">
+                    <input id="songTitle" class="song-title" type="text" autocomplete="off" spellcheck="false" placeholder="Sans titre" aria-label="Titre du morceau" title="Titre du morceau (Entrée pour valider, Échap pour annuler)">
+                    <button type="button" id="saveBtn" class="save-btn" hidden title="Sauvegarder le projet" aria-label="Sauvegarder le projet">
+                        <svg class="save-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        <svg class="save-ok" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                    </button>
+                </div>
+                <div class="view-tab-btns">
                 <button type="button" role="tab" data-view="compose">Composer</button>
-                <button type="button" role="tab" data-view="mix">Mixer</button>
                 <button type="button" role="tab" data-view="arrange">Arranger</button>
+                </div>
             </nav>
 
             <!-- Barre du « plein écran » (affichée seulement dans ce mode) : quelles grilles, patterns, lecture, sortie -->
@@ -277,12 +318,14 @@
                         </div>
                     </div>
                 </div>
+                <div class="fold-row">
                 <button type="button" id="melSetFold" class="fold-line" aria-expanded="true" aria-controls="melSetBody" title="Replier les réglages de la gamme et l'instrument des cases">
                     <svg class="fold-chev" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg><span id="rootBadge" class="badge blue">C</span>
                     <span id="scaleBadge" class="badge emerald">Majeure (ionien)</span>
                     <span id="styleBadge" class="badge purple" title="Style suivi par « Générer »">Rock</span>
-                    <span id="foldIns" class="fold-ins" title="Instrument des cases"><span class="dot"></span><span id="foldInsName">Piano</span></span>
                 </button>
+                <div id="foldIns" class="fold-ins-list" role="group" aria-label="Instruments de la grille (un clic : instrument des cases)"></div>
+                </div>
                 <div id="melSetBody" class="fold-body">
                 <div class="mel-controls">
                     <label class="fld"><span>Fondamentale</span><select id="selRoot" class="sel"></select></label>
@@ -319,35 +362,6 @@
                     </div>
                     <div id="melRows" class="mrows"></div>
                 </div>
-            </section>
-
-            <section id="mixPanel" class="panel view-panel" aria-labelledby="mixTitle">
-                <div class="bar"><div class="bar-left"><h2 id="mixTitle">Mixage</h2></div></div>
-                <div class="mix-body">
-                    <div class="mix-col">
-                <div class="block">
-                        <span class="lbl">Volumes généraux</span>
-                        <div class="vrow">
-                            <span>Batterie</span>
-                            <input id="volDrums" class="rng" type="range" min="0" max="100" step="1" value="80" aria-label="Volume de la batterie">
-                            <output id="volDrumsOut" for="volDrums">80</output>
-                        </div>
-                        <div class="vrow">
-                            <span>Mélodie</span>
-                            <input id="volMel" class="rng emerald" type="range" min="0" max="100" step="1" value="70" aria-label="Volume de la mélodie">
-                            <output id="volMelOut" for="volMel">70</output>
-                        </div>
-                                        </div>
-                    </div>
-                    <div class="mix-col">
-                        <div class="block">
-                            <span class="lbl">Instruments de la mélodie</span>
-                            <div id="insMix" class="ins-mix"></div>
-                            <p class="hint">Cliquez sur le nom d'un instrument pour éditer son son. M : couper, S : écouter seul.</p>
-                        </div>
-                    </div>
-                </div>
-                <h3 class="mix-sub">Pistes de batterie</h3>
             </section>
 
             <section id="arrPanel" class="panel view-panel" aria-labelledby="arrTitle">
@@ -529,6 +543,9 @@
 <script src="app/theory.js"></script>
 <script src="app/audio-engine.js"></script>
 <script src="app/editor.js"></script>
+<script src="app/saved-library.js"></script>
+<script src="app/saved-sync.js"></script>
+<script src="app/shortcuts.js"></script>
 <script src="app/projects.js"></script>
 <script src="app/export.js"></script>
 <script src="app/sequencer.js"></script>
