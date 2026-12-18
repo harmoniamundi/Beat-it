@@ -76,12 +76,15 @@ Ensuite l'appli s'ouvre comme une application et joue même sans réseau.
 
 ## Tempo et effets en direct (onglet Mixage)
 
-**Tempo en direct** : le tempo joué est affiché en haut du bloc (en jaune, et dans l'en-tête, quand il diffère du tempo du morceau).
-- *Fixe* : le tempo du morceau, au curseur (enregistré avec le projet, comme celui de l'en-tête).
-- *Élastique* : tant qu'on tient le curseur, le tempo joué est poussé ou retenu (jusqu'à ±50 %) ; on lâche, il revient tout seul au tempo du morceau.
-- *Continu* : une dérive de −10 à +10 BPM par mesure, pendant la lecture (accelerando / ritardando). « Arrêter la dérive » fige le tempo joué,
-  « Garder ce tempo » en fait le tempo du morceau, « Revenir » retourne au tempo du morceau.
-- *Par saut* : ½, −10, −5, −1, +1, +5, +10, ×2 changent le tempo du morceau d'un coup (on peut l'annuler).
+**Tempo** : deux tempos. Le *tempo du morceau* (celui de l'en-tête) fait partie du projet : enregistré, utilisé par les exports, annulable.
+Le *tempo joué* est celui qu'on entend ; il est affiché en haut du bloc (en jaune, avec « · morceau : … », quand il diffère du tempo du morceau ;
+le chiffre de l'en-tête passe aussi en jaune). Tempo joué = tempo du morceau, poussé par l'élastique, plus la dérive, puis ÷ 2 en Demi-temps et ralenti par le Freinage.
+- **Tempo du morceau** (cadre plein) : le curseur, et les sauts ½, −10, −5, −1, +1, +5, +10, ×2. Ce sont les seuls réglages du bloc qui modifient le projet.
+- **Variations en direct**, provisoires (cadre en pointillés) : *Élastique* (tant qu'on tient le curseur, le tempo joué est poussé ou retenu jusqu'à ±50 % ;
+  on lâche, il revient) et *Continu* (dérive de −10 à +10 BPM par mesure pendant la lecture ; « Arrêter la dérive » fige le tempo joué,
+  « Garder ce tempo » en fait le tempo du morceau). Rien de tout cela n'est enregistré ni exporté.
+- **↺ Revenir au tempo du morceau** : apparaît dès que les deux tempos diffèrent, dans le bloc et dans l'en-tête (à côté du tempo, visible même onglet fermé).
+  Il annule l'élastique, la dérive, le Demi-temps et le Freinage.
 
 **Effets en direct**, comme sur un synthé (19 boutons, par familles) :
 - *Filtres* : **Filtre ↓** (passe-bas résonant), **Filtre ↑** (passe-haut), **Wah** (bosse de fréquence qui balance au rythme des temps), **Phaser** ;

@@ -1185,3 +1185,14 @@ body[data-fs] .aside-grip { display: none !important; }
 .route-chip:hover { color: #fff; }
 .route-chip.on { color: #fff; border-style: solid; border-color: var(--ic); background: color-mix(in srgb, var(--ic) 18%, var(--c-btn)); }
 .route-chip.on .dot { background: var(--ic); }
+
+/* --- Tempo : morceau / variations en direct, bouton « Revenir » --- */
+.lt-part { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.55rem 0.6rem 0.6rem; border-radius: 0.5rem; background: var(--c-inset); border: 1px solid var(--c-line); }
+.lt-live { border-style: dashed; }
+.lt-h { font-size: 0.72rem; font-weight: 700; color: var(--t-soft); }
+.lt-h small { margin-left: 0.35rem; font-weight: 600; color: var(--t-faint); }
+.lt-reset { align-self: stretch; color: #fbbf24; border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.1); font-weight: 700; }
+.lt-reset:hover { background: rgba(251, 191, 36, 0.2); }
+.lt-reset[hidden] { display: none; }
+.tempo-reset { color: #fbbf24; border-color: rgba(251, 191, 36, 0.55); font-size: 1rem; }
+.tempo-reset[hidden] { display: none; }

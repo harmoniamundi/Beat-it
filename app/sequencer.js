@@ -961,6 +961,8 @@ function renderLiveTempo() {
     $('ltNow').textContent = e;
     $('ltBase').textContent = diff ? ' · morceau : ' + state.bpm : '';
     $('ltNow').parentElement.classList.toggle('moved', diff);
+    $('ltReset').hidden = !diff;                    // « Revenir au tempo du morceau » : visible dès que les deux tempos diffèrent
+    $('hdrTempoReset').hidden = !diff;
     $('bpm').parentElement.classList.toggle('live-moved', diff);
     $('bpm').parentElement.title = diff ? 'Tempo joué en direct : ' + e + ' BPM' : '';
     const r = live.rate;
@@ -2897,14 +2899,15 @@ function openShortcutsPanel() {
 $('kbBtn').addEventListener('click', openShortcutsPanel);
 
 /* ---------- Tempo en direct (onglet Mixage) ---------- */
-// Fixe : le tempo du morceau. Élastique : écart temporaire, qui revient à 0 au relâchement. Continu : dérive en BPM par mesure.
-// Par saut : change le tempo du morceau d'un coup. Seuls « Fixe » et « Par saut » modifient le projet (et s'annulent).
+// Deux parties. « Tempo du morceau » (curseur et sauts) : modifie le projet, s'annule. « Variations en direct », provisoires :
+// Élastique (écart qui revient à 0 au relâchement) et Continu (dérive en BPM par mesure).
+// « Revenir au tempo du morceau » (dans le bloc et dans l'en-tête) annule tout ce qui écarte le tempo joué.
 (function () {
     const KEY = 'sequenceur-tempo-direct-v1';
-    let mode = 'fixed';
-    try { mode = localStorage.getItem(KEY) || 'fixed'; } catch (e) { /* ignoré */ }
+    let mode = 'elastic';
+    try { mode = localStorage.getItem(KEY) || 'elastic'; } catch (e) { /* ignoré */ }
     function setMode(m) {
-        mode = ['fixed', 'elastic', 'drift', 'jump'].indexOf(m) !== -1 ? m : 'fixed';
+        mode = m === 'drift' ? 'drift' : 'elastic';
         $('ltModes').querySelectorAll('[data-lt]').forEach(b => { const on = b.dataset.lt === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
         document.querySelectorAll('.lt-pane').forEach(p => { p.hidden = p.dataset.ltp !== mode; });
         try { localStorage.setItem(KEY, mode); } catch (e) { /* ignoré */ }
@@ -2915,18 +2918,18 @@ $('kbBtn').addEventListener('click', openShortcutsPanel);
     $('ltFixed').addEventListener('input', e => { paintRange(e.target); setBpm(+e.target.value); });
     // Élastique : le curseur revient au centre (et le tempo à la base) quand on le lâche
     const el = $('ltElastic');
-    let back = 0;
+    let backEl = 0;
     const setElastic = v => { live.elastic = v / 100; el.value = v; paintRange(el); renderLiveTempo(); };
-    el.addEventListener('input', () => { cancelAnimationFrame(back); setElastic(+el.value); });
+    el.addEventListener('input', () => { cancelAnimationFrame(backEl); setElastic(+el.value); });
     const release = () => {
-        cancelAnimationFrame(back);
+        cancelAnimationFrame(backEl);
         const from = +el.value, t0 = performance.now(), dur = 350;
         const step = now => {
             const k = Math.min(1, (now - t0) / dur), v = Math.round(from * Math.pow(1 - k, 3));
             setElastic(v);
-            if (k < 1) back = requestAnimationFrame(step);
+            if (k < 1) backEl = requestAnimationFrame(step);
         };
-        back = requestAnimationFrame(step);
+        backEl = requestAnimationFrame(step);
     };
     el.addEventListener('pointerup', release);
     el.addEventListener('pointercancel', release);
@@ -2935,7 +2938,18 @@ $('kbBtn').addEventListener('click', openShortcutsPanel);
     // Continu
     $('ltRate').addEventListener('input', e => { live.rate = +e.target.value; paintRange(e.target); renderLiveTempo(); });
     $('ltStop').addEventListener('click', () => { live.rate = 0; $('ltRate').value = 0; paintRange($('ltRate')); renderLiveTempo(); });
-    $('ltBack').addEventListener('click', () => { live.rate = 0; live.drift = 0; $('ltRate').value = 0; paintRange($('ltRate')); renderLiveTempo(); });
+    // Revenir au tempo du morceau : plus d'élastique, de dérive, de demi-temps ni de freinage
+    const back = () => {
+        cancelAnimationFrame(backEl);
+        live.rate = 0; live.drift = 0; live.elastic = 0;
+        el.value = 0; paintRange(el);
+        $('ltRate').value = 0; paintRange($('ltRate'));
+        if (live.fx.half) setFx('half', false);
+        if (live.fx.brake) setFx('brake', false);
+        renderLiveTempo();
+    };
+    $('ltReset').addEventListener('click', back);
+    $('hdrTempoReset').addEventListener('click', back);
     $('ltKeep').addEventListener('click', () => {
         const e = Math.round(effBpm());
         live.rate = 0; live.drift = 0; $('ltRate').value = 0; paintRange($('ltRate'));
