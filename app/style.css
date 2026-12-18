@@ -253,6 +253,28 @@ option, optgroup { background: var(--c-card); color: #fff; }
 .bar-left { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 .bar-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 
+/* Replier : la batterie entière (titre cliquable) et, dans la mélodie, la gamme + l'instrument des cases */
+.fold-chev { flex: none; transition: transform 0.15s; color: var(--t-muted); }
+[aria-expanded="false"] > .fold-chev { transform: rotate(-90deg); }
+.fold-btn {
+    display: inline-flex; align-items: center; gap: 0.4rem; margin: -0.25rem -0.4rem; padding: 0.25rem 0.4rem; border-radius: 0.4rem;
+    background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+}
+.fold-btn:hover { background: var(--c-btn); }
+.fold-btn:hover .fold-chev { color: #fff; }
+.panel.folded > .bar { border-bottom: 0; }
+.panel.folded > .bar .bar-tools { display: none; }
+.fold-body[hidden] { display: none !important; }
+.fold-line {
+    display: flex; align-items: center; gap: 0.45rem; width: 100%; margin: 0; padding: 0.55rem 1rem 0;
+    background: none; border: 0; color: var(--t-muted); font: inherit; font-size: 0.75rem; font-weight: 700; text-align: left; cursor: pointer;
+}
+.fold-line:hover, .fold-line:hover .fold-chev { color: #fff; }
+.fold-ins { display: none; align-items: center; gap: 0.35rem; margin-left: 0.25rem; color: var(--ic, #fff); font-weight: 700; }
+.fold-ins .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--ic, #fff); }
+.fold-line[aria-expanded="false"] .fold-ins { display: inline-flex; }
+@media (min-width: 1024px) { .fold-line { padding-inline: 1.5rem; } }
+
 .sel {
     width: 100%; min-width: 0; background: var(--c-btn); color: #fff; font-weight: 700; font-size: 0.75rem;
     padding: 0.375rem 0.5rem; border-radius: 0.5rem; border: 1px solid var(--c-btn-line);

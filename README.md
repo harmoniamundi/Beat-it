@@ -159,6 +159,13 @@ Les conditions comptent les tours de la boucle de chaque piste, depuis le début
 - Les sons tenus à échantillons (flûte, orgue, cordes, clarinette, nappe…) **bouclent leur partie stable** : une note plus longue que l'enregistrement (3 à 4 s) continue sans s'éteindre. Les sons
   qui décroissent naturellement (piano, guitare, cloches, marimba…) et la trompette (soundfont) ne bouclent pas.
 
+## Replier la batterie et les réglages de la mélodie
+
+- Un clic sur le titre **Batterie** (petit chevron) replie toute la grille de batterie et ses boutons, pour laisser la place à la mélodie ; un autre clic la déplie.
+- Dans la mélodie, la ligne **Gamme et instrument des cases** replie les menus (fondamentale, gamme, registre, étendue) et la palette d'instruments.
+  Repliée, elle rappelle l'instrument choisi (sa couleur et son nom) : les cases posées prennent toujours celui-là.
+- Ces choix sont gardés dans le navigateur d'une visite à l'autre (hors projets et hors historique). La lecture, l'export et la batterie continuent de jouer normalement quand ils sont repliés.
+
 ## Patterns et chanson
 
 - **8 patterns (A à H)**, en haut de la page : chacun a sa propre batterie, sa mélodie, ses réglages de pas et de piste (boucles, sens, décalages). Le tempo, le swing, la subdivision,

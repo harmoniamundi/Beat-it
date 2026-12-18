@@ -1624,6 +1624,33 @@ $('asideToggle').addEventListener('click', () => {
     btn.addEventListener('click', () => set(body.hidden, true));
 })();
 
+// Replier la batterie, et les réglages de la mélodie (gamme + instrument des cases) : réglage de l'outil, gardé d'une visite à l'autre
+(function () {
+    const KEY = 'sequenceur-replis-v1';
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { st = {}; }
+    function fold(id, btnId, bodyId, panel, openLabel, closeLabel) {
+        const btn = $(btnId), body = $(bodyId);
+        function set(open, remember) {
+            body.hidden = !open;
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            btn.title = open ? closeLabel : openLabel;
+            if (panel) panel.classList.toggle('folded', !open);
+            if (remember) {
+                st[id] = !open;
+                try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignoré */ }
+            }
+        }
+        set(!st[id], false);
+        btn.addEventListener('click', () => {
+            if (!body.hidden && sel) closeInspector();         // on replie la grille dont un pas est ouvert dans les réglages
+            set(body.hidden, true);
+        });
+    }
+    fold('drums', 'drumFold', 'drumBody', $('drumPanel'), 'Déplier la batterie', 'Replier la batterie');
+    fold('melSet', 'melSetFold', 'melSetBody', null, 'Déplier la gamme et l\'instrument des cases', 'Replier la gamme et l\'instrument des cases');
+})();
+
 $('preset').addEventListener('change', () => { if ($('preset').value) applyPreset($('preset').value); });
 $('drumRand').addEventListener('click', randomDrums);
 $('drumGen').addEventListener('click', generateDrums);
@@ -1669,6 +1696,8 @@ function renderInstruments() {
     });
     $('insName').textContent = def.label;
     $('insName').style.setProperty('--ic', def.color);
+    $('foldInsName').textContent = def.label;                     // rappel de l'instrument quand les réglages sont repliés
+    $('foldIns').style.setProperty('--ic', def.color);
     const o = state.insOct[k] || 0;
     $('insOctOut').value = (o > 0 ? '+' : o < 0 ? '−' : '') + Math.abs(o);
 }

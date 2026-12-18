@@ -189,10 +189,10 @@
                 </div>
             </section>
 
-            <section class="panel" aria-labelledby="drumTitle">
+            <section id="drumPanel" class="panel" aria-labelledby="drumTitle">
                 <div class="bar">
                     <div class="bar-left">
-                        <h2 id="drumTitle">Batterie</h2>
+                        <h2 id="drumTitle"><button type="button" id="drumFold" class="fold-btn" aria-expanded="true" aria-controls="drumBody" title="Replier la batterie"><svg class="fold-chev" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>Batterie</button></h2>
                     </div>
                     <div class="bar-tools">
                         <button type="button" id="accMode" class="btn-sm btn-toggle" aria-pressed="false" title="Toucher un pas change sa force : normal, accent, fantôme">Accents</button>
@@ -202,6 +202,7 @@
                         <button type="button" id="drumClear" class="btn-sm">Vider</button>
                     </div>
                 </div>
+                <div id="drumBody" class="fold-body">
                 <p id="accHint" class="acc-hint" hidden>Mode Accents : chaque touche fait passer le pas de éteint à normal, puis accent (anneau blanc), puis fantôme (assombri), puis éteint. Glissez pour appliquer la même force à plusieurs pas.</p>
                 <p class="edit-hint">Touchez un pas pour ouvrir ses réglages. Le coin marqué signale une condition, des répétitions ou un verrou ; la transparence, une probabilité.</p>
                 <div class="grid-card">
@@ -210,6 +211,7 @@
                         <div id="drumRuler" class="ruler-cells" aria-hidden="true"></div>
                     </div>
                     <div id="drumRows" class="tracks"></div>
+                </div>
                 </div>
             </section>
 
@@ -231,6 +233,11 @@
                         <button type="button" id="melClear" class="btn-sm">Vider</button>
                     </div>
                 </div>
+                <button type="button" id="melSetFold" class="fold-line" aria-expanded="true" aria-controls="melSetBody" title="Replier les réglages de la gamme et l'instrument des cases">
+                    <svg class="fold-chev" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg><span class="fold-line-label">Gamme et instrument des cases</span>
+                    <span id="foldIns" class="fold-ins"><span class="dot"></span><span id="foldInsName">Piano</span></span>
+                </button>
+                <div id="melSetBody" class="fold-body">
                 <div class="mel-controls">
                     <label class="fld"><span>Fondamentale</span><select id="selRoot" class="sel"></select></label>
                     <label class="fld"><span>Gamme</span><select id="selScale" class="sel"></select></label>
@@ -256,6 +263,7 @@
                     </div>
                     <div id="insPalette" class="ins-palette" role="radiogroup" aria-labelledby="insLabel"></div>
                     <p class="hint">Choisissez un instrument, puis posez des cases : elles prennent sa couleur et le gardent jusqu'à ce que vous en choisissiez un autre.</p>
+                </div>
                 </div>
                 <p class="edit-hint">Touchez un pas pour ouvrir ses réglages : ils valent pour toutes les notes de ce pas.</p>
                 <div class="grid-card">
