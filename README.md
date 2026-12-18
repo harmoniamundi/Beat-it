@@ -162,6 +162,10 @@ on peut donc mélanger (une ligne de basse, un accord d'orgue, une mélodie de f
   Chaque instrument a aussi ses boutons **M** (couper) et **S** (l'écouter seul), comme les pistes de batterie : plusieurs solos s'additionnent, la ligne d'un instrument coupé ou hors solo s'estompe, et le son déjà parti (une nappe tenue) s'arrête aussitôt. Le solo ne concerne que les instruments de la mélodie, pas la batterie. Un solo laissé sur un instrument qui n'a plus aucune note est ignoré. Coupures et solos sont enregistrés avec le reste.
 - Les anciennes sauvegardes sont reprises : leurs cases prennent l'instrument qui était alors choisi (elles forment la ligne principale).
 - « Au hasard », « Générer » et « Vider » remplacent toute la mélodie, couches comprises.
+- **Ajouter** (barre de la mélodie, à côté de « Générer ») : ajoute une phrase dans le style pour l'instrument choisi dans la palette,
+  sans toucher aux autres instruments. La phrase évite un peu les cases déjà prises et joue un peu moins là où les autres jouent,
+  pour que les instruments se répondent. Si l'instrument est déjà dans la grille, ses notes sont remplacées (un nouveau clic propose
+  une autre phrase). Une note qui tomberait sur une case déjà pleine (3 instruments sur le même degré au même pas) est laissée de côté.
 
 ## Éditeur de son
 

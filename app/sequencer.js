@@ -1333,7 +1333,15 @@ function clearDrums() {
 // La hauteur marche de proche en proche sur les lignes de la gamme (notes d'accord favorisées, saut limité), une note peut être
 // tenue, et le motif peut être répété sur la mesure. L'instrument est celui de la palette.
 function generateMelody() {
+    setMelody(stylePhrase());
+}
+// Phrase dans le style (grille degré × pas, instrument de la palette). `around` (facultatif) : la mélodie déjà en place, dont on
+// tient compte pour « Ajouter » : on évite un peu les cases déjà prises (pas d'unisson collé à l'autre instrument) et on
+// joue un peu moins là où l'autre instrument joue déjà, pour que les deux se répondent.
+function stylePhrase(around) {
     const N = state.div, g = N / 4, R = rowsInfo.length, n = Theory.scaleById(state.scale).tokens.length;
+    const taken = (r, i) => !!around && around.some(grid => grid[r][i] && grid[r][i] !== state.timbre);
+    const busy = i => !!around && around.some(grid => grid.some(row => row[i] && row[i] !== state.timbre));
     const feel = Object.assign({}, DEFAULT_FEEL, (PRESETS[state.style] || {}).feel);
     const M = feel.rep ? Math.min(N, feel.rep * g) : N;
     const m = emptyMel();
@@ -1347,7 +1355,7 @@ function generateMelody() {
     for (let i = 0; i < M; i++) {
         const k = i % g;
         const base = i === 0 ? feel.first : k === 0 ? feel.beat : (g === 2 || k === 2) ? feel.off : feel.weak;
-        if (Math.random() >= clamp(base * feel.dens + feel.lock * hit(i), 0, 0.95)) continue;
+        if (Math.random() >= clamp(base * feel.dens + feel.lock * hit(i), 0, 0.95) * (busy(i) ? 0.75 : 1)) continue;
         const cand = [];
         for (let d = -feel.leap; d <= feel.leap; d++) {
             const r = prev + d;
@@ -1358,6 +1366,7 @@ function generateMelody() {
                 w /= 1 + 0.6 * (Math.abs(d) - 1);
                 if (dir && Math.sign(d) === dir) w *= feel.run;
             }
+            if (taken(r, i)) w *= 0.25;
             cand.push({ r, w });
         }
         let x = Math.random() * cand.reduce((t, c) => t + c.w, 0), pick = cand[0].r;
@@ -1368,7 +1377,28 @@ function generateMelody() {
         if (i + 1 < M && Math.random() < feel.tie) { m[pick][i + 1] = state.timbre; i++; }     // note tenue
     }
     if (M < N) m.forEach(row => { for (let i = M; i < N; i++) row[i] = row[i % M]; });          // motif répété
-    setMelody(m);
+    return m;
+}
+// « Ajouter » : une phrase dans le style pour l'instrument de la palette, posée par-dessus la mélodie en place. Les autres
+// instruments ne bougent pas ; si l'instrument choisi était déjà dans la grille, ses anciennes notes sont remplacées par
+// la nouvelle phrase (un nouveau clic en propose une autre). Une note qui tomberait sur une case déjà pleine (3 instruments
+// sur le même degré au même pas) est laissée de côté.
+function addMelody() {
+    const ins = state.timbre, M = state.mel;
+    M.forEach(grid => grid.forEach(row => { for (let i = 0; i < MAXSTEPS; i++) if (row[i] === ins) row[i] = 0; }));
+    const m = stylePhrase(M);
+    for (let r = 0; r < m.length; r++) {
+        for (let i = 0; i < state.div; i++) {
+            if (!m[r][i]) continue;
+            const l = M.findIndex(grid => !grid[r][i]);
+            if (l >= 0) M[l][r][i] = ins;
+        }
+    }
+    if (state.div < MAXSTEPS) M.forEach(grid => grid.forEach(row => { for (let i = state.div; i < MAXSTEPS; i++) if (row[i] === ins) row[i] = 0; }));
+    syncRows(true);           // range les couches (une ligne par instrument) et affiche les lignes ouvertes
+    refreshMelSteps();
+    renderFoldIns();
+    save();
 }
 // « Au hasard » : phrase libre, indépendante du style : marche sur les lignes de la gamme (de proche en proche), plutôt sur les
 // temps, avec des silences. Toutes les cases prennent l'instrument de la palette.
@@ -1931,6 +1961,7 @@ $('drumGen').addEventListener('click', generateDrums);
 $('drumClear').addEventListener('click', clearDrums);
 $('melRand').addEventListener('click', randomMelody);
 $('melGen').addEventListener('click', generateMelody);
+$('melAdd').addEventListener('click', addMelody);
 $('melClear').addEventListener('click', clearMelody);
 $('editDrums').addEventListener('click', () => setEditing(!editing));
 $('editMel').addEventListener('click', () => setEditing(!editing));
@@ -1969,6 +2000,8 @@ function renderInstruments() {
         if (window.SoundLib && sn) b.title = SeqAudio.TIMBRES[b.dataset.ins].label + ' · ' + SoundLib.voice(b.dataset.ins, sn.voice).label;
     });
     $('insName').textContent = def.label;
+    $('melAdd').title = 'Ajouter une phrase de ' + def.label + ' dans le style, sans toucher aux autres instruments'
+        + ' (si ' + def.label + ' est déjà dans la grille, ses notes sont remplacées)';
     $('insName').style.setProperty('--ic', def.color);
     renderFoldIns();
     const o = state.insOct[k] || 0;
