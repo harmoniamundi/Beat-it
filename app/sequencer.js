@@ -344,6 +344,10 @@ let AU = SeqAudio, humOn = true;
 const CLICK_KEY = 'sequenceur-clic-v1';
 let clickOn = false, countIn = false;
 try { const c = JSON.parse(localStorage.getItem(CLICK_KEY)); clickOn = !!(c && c.on); countIn = !!(c && c.count); } catch (e) { /* ignoré */ }
+// « Suivre la lecture » (mode Chanson) : l'affichage passe au pattern qui joue. Réglage de l'outil, gardé à part lui aussi.
+const FOLLOW_KEY = 'sequenceur-suivre-v1';
+let followOn = true;
+try { followOn = localStorage.getItem(FOLLOW_KEY) !== '0'; } catch (e) { /* ignoré */ }
 const humTime = () => humOn && state.hum.t ? (Math.random() * 2 - 1) * HUM_TIME * state.hum.t / 100 : 0;
 const humVel = () => humOn && state.hum.v ? 1 + (Math.random() * 2 - 1) * HUM_VEL * state.hum.v / 100 : 1;
 // Un son ne part jamais dans le passé : un décalage vers l'avant est limité par l'horloge audio
@@ -518,6 +522,7 @@ function draw() {
     let hit = null;
     while (queue.length && queue[0].time <= t) hit = queue.shift();
     if (hit) {
+        if (followOn && hit.si >= 0 && hit.pi !== state.cur) followPattern(hit.pi);       // mode Chanson : l'affichage suit le pattern qui joue
         if (hit.pi === state.cur) { setNow(hit); flash(hit.fired); } else clearNow();     // la tête de lecture ne se montre que sur le pattern affiché
         markPlaying(hit.pi, hit.si);
     }
@@ -2076,6 +2081,7 @@ function renderPatterns() {
     $('patPaste').disabled = !patClip;
     $('songToggle').setAttribute('aria-pressed', state.songOn ? 'true' : 'false');
     $('songBox').hidden = !state.songOn;
+    renderFollow();
     renderSong();
 }
 function renderSong() {
@@ -2118,10 +2124,35 @@ function setPattern(k) {
     renderPatterns();
     save();
 }
+// Suivi de la lecture : on affiche le pattern qui joue, sans créer d'étape d'historique ni d'enregistrement
+// (le pattern affiché n'est qu'une vue). Pas pendant un geste sur la grille : on attend qu'il soit fini.
+function followPattern(k) {
+    if (drag || k === state.cur) return;
+    flushSave();
+    if (sel) closeInspector();
+    state.cur = k;
+    buildAll();
+    renderPreset();
+    renderPatterns();
+}
+function renderFollow() {
+    const b = $('songFollow');
+    b.hidden = !state.songOn;
+    b.setAttribute('aria-pressed', followOn ? 'true' : 'false');
+}
+function setFollow(on) {
+    followOn = !!on;
+    try { localStorage.setItem(FOLLOW_KEY, followOn ? '1' : '0'); } catch (e) { /* ignoré */ }
+    renderFollow();
+}
 patBtnsEl.addEventListener('click', e => {
     const b = e.target.closest('.pat-btn');
-    if (b) setPattern(+b.dataset.p);
+    if (!b) return;
+    // Choisir soi-même un autre pattern pendant la lecture de la chanson : on arrête de suivre, sinon l'affichage repartirait aussitôt
+    if (playing && followOn && state.songOn && state.song.length && +b.dataset.p !== state.cur) setFollow(false);
+    setPattern(+b.dataset.p);
 });
+$('songFollow').addEventListener('click', () => setFollow(!followOn));
 $('patCopy').addEventListener('click', () => {
     patClip = JSON.stringify(state.pats[state.cur]);
     $('patPaste').disabled = false;

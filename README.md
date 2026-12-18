@@ -169,6 +169,9 @@ Les conditions comptent les tours de la boucle de chaque piste, depuis le début
   leur pattern ou leur durée, les déplacer (← →) ou les retirer. La chanson reboucle à la fin ; une pastille verte marque le pattern et l'étape qui jouent.
   En mode Chanson, la lecture suit les étapes et le pattern affiché sert à les modifier ; à chaque nouvelle étape, les boucles de pistes (polymétrie) et les conditions A:B repartent du début.
   Le premier allumage préremplit la chanson avec les patterns non vides, dans l'ordre.
+- **Suivre** (à côté de « Chanson », visible en mode Chanson) : pendant la lecture, l'affichage passe tout seul au pattern qui joue, avec sa tête de lecture.
+  Choisir soi-même un autre pattern pendant la lecture coupe le suivi (pour le modifier tranquillement) ; un clic sur « Suivre » le relance.
+  Ce réglage est gardé dans le navigateur, hors projets et hors historique ; changer de pattern en suivant ne crée pas d'étape d'annulation.
 - Tout est enregistré avec le projet (projets, export, annuler / refaire). Les anciennes sauvegardes sont reprises : leur motif devient le pattern A.
 
 ## Exporter (audio et MIDI)
