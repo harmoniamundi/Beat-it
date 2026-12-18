@@ -840,9 +840,6 @@ body[data-view="compose"] .main:not(.editing) .track .lane { display: none; }
 
 /* --- Mixage (onglet de la colonne de gauche) : pistes de batterie --- */
 .drum-mix .ins-name { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.drum-mix .drum-row .dot { background: var(--blue-600); }
-.drum-mix .drum-row[data-fam="metal"] .dot { background: var(--purple-600); }
-.drum-mix .drum-row[data-fam="skin"] .dot { background: var(--emerald-600); }
 .drum-mix .drum-row.silent .ins-name, .ins-mix .ins-row.silent .ins-name { opacity: 0.45; }
 .drum-mix .drum-row.silent .rng { opacity: 0.5; }
 #insMix .ins-name { cursor: pointer; }
@@ -1108,3 +1105,65 @@ body:not(.hints-on) .exp-note.tip { display: block; }
 .exp-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .btn-go { background: #059669; border-color: #059669; color: #fff; font-weight: 700; }
 .btn-go:hover:not(:disabled) { background: #10b981; }
+
+/* =====================================================================
+   Colonne réglable, pastilles animées du mixeur, tempo et effets en direct
+   ===================================================================== */
+
+/* --- Largeur de la colonne (poignée) --- */
+.aside-grip { display: none; }
+@media (min-width: 1024px) {
+    .aside { width: var(--aside-w, 300px); }
+    .aside-grip {
+        display: block; flex: none; width: 7px; margin: 0 -4px 0 -3px; position: relative; z-index: 5; cursor: col-resize;
+        touch-action: none; background: transparent;
+    }
+    .aside-grip::after {
+        content: ""; position: absolute; top: 50%; left: 2px; width: 3px; height: 44px; margin-top: -22px; border-radius: 2px;
+        background: var(--c-line); transition: background 0.15s, height 0.15s;
+    }
+    .aside-grip:hover::after, .aside-grip:focus-visible::after, body.aside-resizing .aside-grip::after { background: var(--blue-500); height: 72px; margin-top: -36px; }
+    .aside-grip.will-close::after { background: var(--rose-500); }
+    .aside-grip:focus-visible { outline: none; }
+    body.aside-closed .aside-grip { display: none; }
+    body.aside-resizing, body.aside-resizing * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+}
+body[data-fs] .aside-grip { display: none !important; }
+
+/* --- Pastilles du mixeur : éteintes comme celles de la grille, elles s'allument à chaque coup --- */
+.ins-mix .dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: color-mix(in srgb, var(--c, #94a3b8) 30%, #3a3a3c); }
+.ins-mix .dot.on { animation: blink 0.26s ease-out; }
+.drum-mix .drum-row .dot { --c: var(--blue-600); background: color-mix(in srgb, var(--c) 30%, #3a3a3c); }
+.drum-mix .drum-row[data-fam="metal"] .dot { --c: var(--purple-600); }
+.drum-mix .drum-row[data-fam="skin"] .dot { --c: var(--emerald-600); }
+
+/* --- Tempo en direct --- */
+.live-tempo .seg button { padding-inline: 0.2rem; font-size: 0.72rem; }
+.lt-now { font-size: 0.75rem; font-weight: 600; color: var(--t-muted); font-variant-numeric: tabular-nums; }
+.lt-now b { font: 700 0.95rem var(--f-mono); color: #fff; }
+.lt-now.moved b { color: #fbbf24; }
+.lt-base { color: var(--t-faint); }
+.lt-pane { display: flex; flex-direction: column; gap: 0.4rem; }
+.lt-pane[hidden] { display: none; }
+.lt-ends { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.68rem; font-weight: 600; color: var(--t-faint); }
+.lt-rate { color: var(--t-soft); font-variant-numeric: tabular-nums; }
+.lt-btns, .lt-jumps { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.lt-btns .btn-sm { padding: 0.3rem 0.55rem; font-size: 0.7rem; }
+.lt-jumps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lt-jumps .btn-sm { padding: 0.35rem 0.2rem; font: 700 0.78rem var(--f-mono); }
+.lt-elastic { --sl-accent: #fbbf24; }
+.stepper.live-moved input { color: #fbbf24; }
+
+/* --- Effets en direct : pads façon synthé --- */
+.fx-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
+.fx-pad {
+    position: relative; min-height: 2.6rem; padding: 0.3rem 0.2rem; border-radius: 0.5rem; font-size: 0.7rem; font-weight: 700; line-height: 1.15;
+    color: var(--t-soft); background: var(--c-inset); border: 1px solid var(--c-line); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: background 0.08s, color 0.08s, box-shadow 0.08s;
+}
+.fx-pad::before { content: ""; position: absolute; top: 4px; right: 4px; width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--fx) 35%, #3a3a3c); }
+.fx-pad:hover { color: #fff; border-color: var(--fx); }
+.fx-pad.on { color: #111; background: var(--fx); border-color: var(--fx); box-shadow: 0 0 12px color-mix(in srgb, var(--fx) 55%, transparent), inset 0 2px 0 rgba(0, 0, 0, 0.18); }
+.fx-pad.on::before { background: #fff; }
+.fx-latch[aria-pressed="true"] { background: #b45309; border-color: #f59e0b; color: #fff; }
+.live-fx .vrow { grid-template-columns: 4.5rem minmax(0, 1fr) 2rem; }

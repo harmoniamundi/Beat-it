@@ -134,6 +134,72 @@
 
                 </div>
                 <div class="tab-pane" data-pane="mix" hidden>
+                <div class="block live-tempo">
+                    <div class="row-between">
+                        <span class="lbl">Tempo en direct</span>
+                        <span class="lt-now"><b id="ltNow">106</b> BPM<span id="ltBase" class="lt-base"></span></span>
+                    </div>
+                    <div id="ltModes" class="seg" role="tablist" aria-label="Variateur de tempo">
+                        <button type="button" data-lt="fixed" title="Le tempo du morceau, au curseur">Fixe</button>
+                        <button type="button" data-lt="elastic" title="On pousse ou on retient : le tempo revient tout seul quand on lâche">Élastique</button>
+                        <button type="button" data-lt="drift" title="Accélérer ou ralentir peu à peu, pendant la lecture">Continu</button>
+                        <button type="button" data-lt="jump" title="Changer le tempo d'un coup">Par saut</button>
+                    </div>
+                    <div class="lt-pane" data-ltp="fixed">
+                        <input id="ltFixed" class="rng" type="range" min="40" max="220" step="1" aria-label="Tempo du morceau">
+                        <p class="hint">Le tempo du morceau (enregistré avec le projet, comme le tempo de l'en-tête).</p>
+                    </div>
+                    <div class="lt-pane" data-ltp="elastic" hidden>
+                        <div class="lt-ends"><span>Retenir</span><span>Pousser</span></div>
+                        <input id="ltElastic" class="rng lt-elastic" type="range" min="-50" max="50" step="1" value="0" aria-label="Tempo élastique (pourcentage)">
+                        <p class="hint">Tant qu'on tient le curseur, le tempo joué suit (jusqu'à ±50 %) ; on lâche : il revient au tempo du morceau.</p>
+                    </div>
+                    <div class="lt-pane" data-ltp="drift" hidden>
+                        <div class="lt-ends"><span>Ralentir</span><span id="ltRateOut" class="lt-rate">0 BPM / mesure</span><span>Accélérer</span></div>
+                        <input id="ltRate" class="rng" type="range" min="-10" max="10" step="0.5" value="0" aria-label="Dérive du tempo, en BPM par mesure">
+                        <div class="lt-btns">
+                            <button type="button" id="ltStop" class="btn-sm" title="La dérive s'arrête : le tempo joué reste où il est">Arrêter la dérive</button>
+                            <button type="button" id="ltKeep" class="btn-sm" title="Le tempo joué devient le tempo du morceau">Garder ce tempo</button>
+                            <button type="button" id="ltBack" class="btn-sm" title="Retour au tempo du morceau">Revenir</button>
+                        </div>
+                        <p class="hint">Pendant la lecture, le tempo joué avance de tant de BPM à chaque mesure (accelerando / ritardando).</p>
+                    </div>
+                    <div class="lt-pane" data-ltp="jump" hidden>
+                        <div id="ltJumps" class="lt-jumps">
+                            <button type="button" class="btn-sm" data-j="/2" title="Moitié du tempo">½</button>
+                            <button type="button" class="btn-sm" data-j="-10">−10</button>
+                            <button type="button" class="btn-sm" data-j="-5">−5</button>
+                            <button type="button" class="btn-sm" data-j="-1">−1</button>
+                            <button type="button" class="btn-sm" data-j="+1">+1</button>
+                            <button type="button" class="btn-sm" data-j="+5">+5</button>
+                            <button type="button" class="btn-sm" data-j="+10">+10</button>
+                            <button type="button" class="btn-sm" data-j="*2" title="Double du tempo">×2</button>
+                        </div>
+                        <p class="hint">Change le tempo du morceau d'un coup (on peut l'annuler).</p>
+                    </div>
+                </div>
+                <div class="block live-fx">
+                    <div class="row-between">
+                        <span class="lbl">Effets en direct</span>
+                        <button type="button" id="fxLatch" class="btn-sm btn-toggle fx-latch" aria-pressed="false" title="Verrou : un appui allume l'effet, un autre l'éteint (sinon l'effet ne joue que tant qu'on appuie)">Verrou</button>
+                    </div>
+                    <div id="fxPads" class="fx-pads">
+                        <button type="button" class="fx-pad" data-fx="lp" style="--fx:#38bdf8" title="Filtre passe-bas : le son s'assourdit">Filtre ↓</button>
+                        <button type="button" class="fx-pad" data-fx="hp" style="--fx:#818cf8" title="Filtre passe-haut : le son s'amincit">Filtre ↑</button>
+                        <button type="button" class="fx-pad" data-fx="echo" style="--fx:#2dd4bf" title="Écho calé sur le tempo (croche pointée)">Écho</button>
+                        <button type="button" class="fx-pad" data-fx="verb" style="--fx:#a78bfa" title="Grande réverbération">Réverb</button>
+                        <button type="button" class="fx-pad" data-fx="dist" style="--fx:#fb923c" title="Distorsion">Disto</button>
+                        <button type="button" class="fx-pad" data-fx="stutter" style="--fx:#f472b6" title="Répétition : reboucle le temps en cours (un temps, un demi ou un quart selon l'intensité)">Répét.</button>
+                        <button type="button" class="fx-pad" data-fx="killDrum" style="--fx:#f43f5e" title="Coupe la batterie">Sans batt.</button>
+                        <button type="button" class="fx-pad" data-fx="killMel" style="--fx:#fbbf24" title="Coupe la mélodie">Sans mél.</button>
+                    </div>
+                    <div class="vrow">
+                        <span>Intensité</span>
+                        <input id="fxAmount" class="rng" type="range" min="0" max="100" step="1" value="60" aria-label="Intensité des effets">
+                        <output id="fxAmountOut">60</output>
+                    </div>
+                    <p class="hint">Appuyer sur un effet le fait jouer tant qu'on le tient (Verrou : un appui l'allume, un autre l'éteint). Les effets agissent en direct, sur ce qu'on entend ; ils ne sont ni enregistrés avec le projet ni dans les exports.</p>
+                </div>
         <div class="block">
                 <span class="lbl">Volumes généraux</span>
                 <div class="vrow">
@@ -188,6 +254,7 @@
 
             </div>
         </aside>
+        <div id="asideGrip" class="aside-grip" role="separator" aria-orientation="vertical" aria-controls="aside" tabindex="0" title="Glisser pour élargir ou rétrécir la colonne (double-clic : largeur normale)" aria-label="Largeur de la colonne de réglages"></div>
 
         <main id="main" class="main">
 

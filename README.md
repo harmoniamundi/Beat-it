@@ -63,12 +63,34 @@ Ensuite l'appli s'ouvre comme une application et joue même sans réseau.
 - **Colonne de réglages**, en trois onglets, visible avec les grilles : **Rythme** (style, subdivision, swing, humanisation),
   **Mixage** (volumes généraux, instruments de la mélodie — niveau, M, S, un clic sur le nom ouvre l'éditeur de son —, pistes de batterie — M, S, volume ;
   un clic sur le nom fait entendre la piste) et **Options** (notes tenues, métronome, aides). Sur téléphone, bandeau « Réglages » à déplier.
+  Dans Mixage, les pastilles des pistes et des instruments s'allument à chaque coup joué, comme celles de la grille (quel que soit le pattern affiché).
+- **Largeur de la colonne** (grand écran) : glisser la poignée entre la colonne et les grilles ; double-clic (ou Début au clavier) : largeur normale ;
+  flèches ← → au clavier quand la poignée a le focus. Tirée presque jusqu'au bord, la colonne se replie (le premier bouton de l'en-tête la rouvre).
+  La largeur est gardée dans le navigateur.
 - **Barres des grilles** : *Régler les pas* et *Générer* restent visibles ; les autres actions sont dans le menu **⋯**
   (batterie : Accents, Au hasard, Vider ; mélodie : Boucle, ↓ / ↑ Degré, Au hasard, Vider ; patterns : Copier, Coller).
 - **Mélodie** : la ligne de résumé montre la fondamentale, la gamme, le style et **tous les instruments présents dans la grille** du pattern affiché ;
   l'instrument des cases y est mis en avant (en pointillés s'il n'est pas encore dans la grille). Un clic sur un instrument en fait l'instrument des cases.
   Le chevron replie ou déplie les menus de gamme et la palette d'instruments.
 - **Explications** : repliées ; le petit **?** à côté d'un titre affiche celles du bloc. *Options ▸ Aides ▸ Afficher toutes les explications* les montre toutes.
+
+## Tempo et effets en direct (onglet Mixage)
+
+**Tempo en direct** : le tempo joué est affiché en haut du bloc (en jaune, et dans l'en-tête, quand il diffère du tempo du morceau).
+- *Fixe* : le tempo du morceau, au curseur (enregistré avec le projet, comme celui de l'en-tête).
+- *Élastique* : tant qu'on tient le curseur, le tempo joué est poussé ou retenu (jusqu'à ±50 %) ; on lâche, il revient tout seul au tempo du morceau.
+- *Continu* : une dérive de −10 à +10 BPM par mesure, pendant la lecture (accelerando / ritardando). « Arrêter la dérive » fige le tempo joué,
+  « Garder ce tempo » en fait le tempo du morceau, « Revenir » retourne au tempo du morceau.
+- *Par saut* : ½, −10, −5, −1, +1, +5, +10, ×2 changent le tempo du morceau d'un coup (on peut l'annuler).
+
+**Effets en direct**, comme sur un synthé : *Filtre ↓* (passe-bas résonant), *Filtre ↑* (passe-haut), *Écho* (calé sur le tempo : croche pointée),
+*Réverb* (grande salle), *Disto*, *Répét.* (reboucle le morceau de temps en cours : un temps, un demi-temps ou un quart de temps selon l'intensité ;
+la chanson continue d'avancer dessous), *Sans batt.* et *Sans mél.* (coupent la batterie ou la mélodie).
+Un effet joue tant qu'on appuie sur son bouton (on peut en tenir plusieurs à la fois) ; avec **Verrou**, un appui l'allume et un autre l'éteint
+(quitter le verrou éteint tout). **Intensité** règle chaque effet, même pendant qu'il joue (fréquence et résonance du filtre, retour de l'écho, dose de disto…).
+
+Le tempo élastique ou continu et les effets agissent sur ce qu'on entend : ils ne sont pas enregistrés avec le projet et les exports se font sans eux,
+au tempo du morceau. Le clic du métronome ne passe pas par les effets.
 
 ## Raccourcis clavier
 

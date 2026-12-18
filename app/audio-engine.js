@@ -46,7 +46,7 @@ const SeqAudio = (() => {
     //   opts.sounds : son de chaque instrument · opts.vols : { drum, mel, track: { id: niveau } } · opts.bypassComp : sans le compresseur général
     function createEngine(opts) {
     opts = opts || {};
-    let ctx = null, master, comp, drumBus, melBus, melRev, reverbIn, noiseBuf, satCurve, rt;
+    let ctx = null, master, comp, drumBus, melBus, melRev, reverbIn, noiseBuf, satCurve, rt, irBuf = null, live = null;
     const trackGain = {}, nodes = [], players = {}, ins = {}, insOn = {};
     const banks = opts.banks || {};                   // échantillons « maison » chargés : fichier → { state, keys, buf, promise }
     const sounds = Object.assign({}, opts.sounds), rev = {};                      // son (voir sound-lib.js) et numéro de version de chaque instrument
@@ -78,13 +78,71 @@ const SeqAudio = (() => {
         }
         const conv = ctx.createConvolver();
         conv.buffer = ir;
+        irBuf = ir;
         reverbIn = ctx.createGain();
         const wet = ctx.createGain();
         wet.gain.value = 0.28;
         reverbIn.connect(conv); conv.connect(wet); wet.connect(master);
         melRev = ctx.createGain();                  // envois des instruments de la mélodie ; suit le volume de la mélodie
         melRev.gain.value = vols.mel;
-        melRev.connect(reverbIn);
+        if (live) { melRev.connect(live.melRevKill); live.melRevKill.connect(reverbIn); }
+        else melRev.connect(reverbIn);
+    }
+
+    // ---- Effets en direct (moteur de l'appli seulement : jamais dans les exports) ----
+    // master → passe-bas → passe-haut → (sec + disto) → sortie ; écho (synchronisé au tempo) et grande réverb en parallèle.
+    // Coupe batterie / coupe mélodie : un gain entre chaque bus et le master.
+    function distCurve() {
+        const n = 2048, c = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = Math.tanh(x * 6) * 0.8 + Math.sign(x) * Math.min(1, Math.abs(x) * 3) * 0.2; }
+        return c;
+    }
+    function buildLive(out) {
+        const L = {};
+        const g = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
+        L.in = g(1);
+        L.lp = ctx.createBiquadFilter(); L.lp.type = 'lowpass'; L.lp.frequency.value = 20000; L.lp.Q.value = 0.7;
+        L.hp = ctx.createBiquadFilter(); L.hp.type = 'highpass'; L.hp.frequency.value = 10; L.hp.Q.value = 0.7;
+        L.dry = g(1); L.distIn = g(1); L.dist = ctx.createWaveShaper(); L.dist.curve = distCurve(); L.dist.oversample = '2x'; L.distWet = g(0);
+        L.post = g(1); L.out = g(1);
+        L.in.connect(L.lp); L.lp.connect(L.hp);
+        L.hp.connect(L.dry); L.dry.connect(L.post);
+        L.hp.connect(L.distIn); L.distIn.connect(L.dist); L.dist.connect(L.distWet); L.distWet.connect(L.post);
+        L.post.connect(L.out);
+        L.delay = ctx.createDelay(2); L.delay.delayTime.value = 0.3; L.fb = g(0.4); L.echoSend = g(0); L.echoWet = g(0.9);
+        L.post.connect(L.echoSend); L.echoSend.connect(L.delay); L.delay.connect(L.fb); L.fb.connect(L.delay); L.delay.connect(L.echoWet); L.echoWet.connect(L.out);
+        L.verbSend = g(0); L.verbWet = g(0.9);
+        L.post.connect(L.verbSend);
+        L.verbConv = ctx.createConvolver();
+        L.verbSend.connect(L.verbConv); L.verbConv.connect(L.verbWet); L.verbWet.connect(L.out);
+        L.out.connect(out);
+        L.drumKill = g(1); L.melKill = g(1); L.melRevKill = g(1);
+        L.state = {};
+        return L;
+    }
+    // name : 'lp' (filtre passe-bas), 'hp' (passe-haut), 'echo', 'verb' (grande réverb), 'dist', 'killDrum', 'killMel'
+    // amount : intensité 0…1
+    function setLiveFx(name, on, amount) {
+        if (!live) return;
+        const t = ctx.currentTime, a = Math.max(0, Math.min(1, amount == null ? 0.6 : amount));
+        const to = (param, v, tau) => { param.cancelScheduledValues(t); param.setTargetAtTime(v, t, tau); };
+        live.state[name] = !!on;
+        switch (name) {
+            case 'lp': to(live.lp.frequency, on ? 2400 * Math.pow(0.06, a) + 90 : 20000, on ? 0.06 : 0.04); to(live.lp.Q, on ? 4 + 8 * a : 0.7, 0.05); break;
+            case 'hp': to(live.hp.frequency, on ? 250 + 2600 * a : 10, on ? 0.06 : 0.04); to(live.hp.Q, on ? 3 + 6 * a : 0.7, 0.05); break;
+            case 'echo': to(live.echoSend.gain, on ? 0.55 : 0, 0.01); to(live.fb.gain, 0.25 + 0.5 * a, 0.05); break;
+            case 'verb':
+                if (on && !live.verbConv.buffer && irBuf) live.verbConv.buffer = irBuf;
+                to(live.verbSend.gain, on ? 0.5 + 0.9 * a : 0, on ? 0.02 : 0.15); break;
+            case 'dist': to(live.distWet.gain, on ? 0.35 + 0.65 * a : 0, 0.01); to(live.dry.gain, on ? 1 - 0.6 * a : 1, 0.01); to(live.distIn.gain, on ? 1 + 3 * a : 1, 0.01); break;
+            case 'killDrum': to(live.drumKill.gain, on ? 0 : 1, 0.006); break;
+            case 'killMel': to(live.melKill.gain, on ? 0 : 1, 0.006); to(live.melRevKill.gain, on ? 0 : 1, 0.006); break;
+        }
+    }
+    // Écho : son retard suit le tempo (sec), pour rester calé sur la mesure
+    function setEchoTime(sec) {
+        if (!live || !(sec > 0)) return;
+        live.delay.delayTime.setTargetAtTime(Math.min(1.9, sec), ctx.currentTime, 0.05);
     }
 
     // `testCtx` : contexte audio fourni par les tests (OfflineAudioContext) ; sinon on en crée un.
@@ -98,9 +156,14 @@ const SeqAudio = (() => {
             comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
             master = ctx.createGain();
             master.gain.value = 0.9;
-            if (opts.bypassComp) master.connect(ctx.destination); else { master.connect(comp); comp.connect(ctx.destination); }
-            drumBus = ctx.createGain(); drumBus.gain.value = vols.drum; drumBus.connect(master);
-            melBus = ctx.createGain(); melBus.gain.value = vols.mel; melBus.connect(master);
+            const sink = opts.bypassComp ? ctx.destination : comp;
+            if (!opts.bypassComp) comp.connect(ctx.destination);
+            if (!opts.offline) { live = buildLive(sink); master.connect(live.in); }      // effets en direct : appli seulement
+            else master.connect(sink);
+            drumBus = ctx.createGain(); drumBus.gain.value = vols.drum;
+            melBus = ctx.createGain(); melBus.gain.value = vols.mel;
+            if (live) { drumBus.connect(live.drumKill); live.drumKill.connect(master); melBus.connect(live.melKill); live.melKill.connect(master); }
+            else { drumBus.connect(master); melBus.connect(master); }
             noiseBuf = makeNoiseBuffer(ctx);
             satCurve = makeSaturationCurve();
             buildReverb();
@@ -571,7 +634,7 @@ const SeqAudio = (() => {
         g.gain.setValueAtTime(0.0001, when);
         g.gain.exponentialRampToValueAtTime(accent ? 0.5 : 0.32, when + 0.002);
         g.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
-        o.connect(g); g.connect(master);
+        o.connect(g); g.connect(live ? live.out : master);       // le clic ne passe pas par les effets en direct
         o.start(when); o.stop(when + 0.06);
         nodes.push(o);
     }
@@ -605,6 +668,7 @@ const SeqAudio = (() => {
         // Promesse tenue quand tous les échantillons demandés sont chargés (ou ont échoué : le synthé de secours joue alors)
         whenLoaded() { return Promise.all(Array.from(wanted).map((k) => loadVoice(k))); },
         TIMBRES, init, now, get, playDrum, playNote, click, setTimbre, want, setInstrumentAudible, setSound, setTrackVolume, setDrumVolume, setMelodyVolume, stopAll,
+        setLiveFx, setEchoTime,
         // Pour l'éditeur : ce qui charge encore (« idle » / « loading » / « ready » / « failed »), pour un instrument
         loadState(k) {
             const v = voiceOf(k);

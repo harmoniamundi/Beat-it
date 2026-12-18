@@ -302,7 +302,13 @@ function makeClock(cb, ms) {
 // d'où la polymétrie : une piste de 15 pas et une de 16 se décalent à chaque tour.
 let playing = false, tick = 0, nextTime = 0, raf = 0;
 const queue = [];
-const stepDur = () => 60 / state.bpm / (state.div / 4);
+// Tempo joué : le tempo du morceau (state.bpm), poussé par le variateur élastique et décalé par la dérive continue
+// (« Tempo en direct », onglet Mixage). Ces deux-là ne sont pas enregistrés ; les exports se font sur le tempo du morceau.
+const live = { elastic: 0, drift: 0, rate: 0, fx: {}, amount: 0.6, latch: false, stutter: null };
+const effBpm = () => clamp(state.bpm * (1 + live.elastic) + live.drift, 30, 300);
+const stepDur = () => 60 / effBpm() / (state.div / 4);
+const effBpmWith = drift => state.bpm * (1 + live.elastic) + drift;
+const baseStepDur = () => 60 / state.bpm / (state.div / 4);
 
 // Les fonctions de lecture reçoivent le pattern `p` qui joue (celui de la chanson, pas forcément celui qu'on voit) ;
 // sans `p`, c'est le pattern affiché, ce qui sert à l'écran.
@@ -396,7 +402,7 @@ const WRAP_OVERLAP = 0.05;
 // Notes de la mélodie jouées au pas `s` ; renvoie vrai si au moins une note part.
 // left : nombre de pas qu'il reste avant de quitter le pattern en mode Chanson (rien ailleurs : la boucle revient toujours).
 // np : en mode Chanson, pattern de l'étape suivante (null ailleurs).
-function playMelodyStep(s, L, e, when, d, p, left, np) {
+function playMelodyStep(s, L, e, when, d, p, left, np, played) {
     const dir = p.dir[MEL], hold = (dir === 'fwd' || dir === 'bwd') && state.same !== 'repeat', sgn = dir === 'bwd' ? -1 : 1;
     const rat = (e && e.rat) || 1, vol = e && e.vol != null ? e.vol / 100 : 1, fx = fxOf(e), shift = 12 * ((e && e.oct) || 0);
     let any = false;
@@ -446,6 +452,7 @@ function playMelodyStep(s, L, e, when, d, p, left, np) {
                 AU.playNote(midi, safeWhen(t0 + k * part), Math.max(0.05, part * (rat > 1 ? 0.8 : (len > 1 ? 0.98 : 0.86))) + (rat === 1 ? extra : 0),
                     Math.min(1.1, 0.9 * vol * hv * (k === 0 ? 1 : 0.85)), fx, ins, insGain(ins), k === 0 && legato);
             }
+            if (played) played.add(ins);
             any = true;
         }
     }
@@ -479,7 +486,7 @@ function recordEvents(o) {
     };
     const song = state.songOn && state.song.length > 0;
     const bars = song ? state.song.reduce((t, e) => t + e.r, 0) : Math.max(1, o.bars | 0);
-    const ticks = bars * state.div, d = stepDur();
+    const ticks = bars * state.div, d = baseStepDur();
     const savedAU = AU, savedHum = humOn, savedCarry = wrapCarry;
     AU = rec; humOn = !!o.human; wrapCarry = {};
     try {
@@ -494,7 +501,7 @@ function recordEvents(o) {
 
 // Joue tout ce qui tombe sur ce pas ; renvoie la position et les pistes déclenchées (pour l'affichage).
 function triggerTick(n, when, d, pi, left, link) {
-    const p = state.pats[pi], idx = [], fired = [];
+    const p = state.pats[pi], idx = [], fired = [], ins = new Set();
     DRUMS.forEach((dr, ti) => {
         const pos = lanePos(dr.id, n, p);
         idx[ti] = pos.idx;
@@ -507,8 +514,8 @@ function triggerTick(n, when, d, pi, left, link) {
     });
     const mp = lanePos(MEL, n, p), me = stepExt(MEL, mp.idx, p);
     idx[DRUMS.length] = mp.idx;
-    if (passes(me, mp.cycle) && playMelodyStep(mp.idx, effLen(MEL, p), me, when, d, p, left, link >= 0 ? state.pats[link] : null)) fired[DRUMS.length] = true;
-    return { idx, fired };
+    if (passes(me, mp.cycle) && playMelodyStep(mp.idx, effLen(MEL, p), me, when, d, p, left, link >= 0 ? state.pats[link] : null, ins)) fired[DRUMS.length] = true;
+    return { idx, fired, ins };
 }
 
 function schedule() {
@@ -516,15 +523,25 @@ function schedule() {
     if (nextTime < t - 0.05) nextTime = t + 0.02;             // l'horloge a pris du retard : on se recale
     const horizon = t + 0.14;
     while (nextTime < horizon) {
+        if (live.rate && tick >= 0) {               // dérive continue : tant de BPM par mesure, réparti sur chaque pas
+            const next = live.drift + live.rate / state.div;
+            if (effBpmWith(next) > 30 && effBpmWith(next) < 300) live.drift = next;
+        }
         const d = stepDur();
+        if (live.fx.echo) SeqAudio.setEchoTime(d * (state.div === 12 ? 2 : 3));      // écho : une croche pointée (ou une croche en triolets)
         const lag = (state.div !== 12 && tick % 2 === 1) ? (state.swing / 100) * 0.5 * d : 0;
         const when = nextTime + lag;
         const g4 = state.div / 4;
         if ((clickOn || tick < 0) && ((tick % g4) + g4) % g4 === 0) SeqAudio.click(nextTime, ((tick % state.div) + state.div) % state.div === 0);
         if (tick >= 0) {                                       // (avant 0 : la mesure de compte, clic seul)
-            const rt = resolveTick(tick);
+            let rt = resolveTick(tick);                        // (la chanson avance aussi pendant une répétition)
+            const st = live.stutter;
+            if (st) {                                        // effet « Répétition » : on reboucle le morceau de temps saisi
+                if (st.tick == null) { st.tick = tick; st.pi = rt.pi; st.si = rt.si; st.n0 = rt.n - (rt.n % st.len); }
+                rt = { pi: st.pi, si: st.si, n: st.n0 + ((tick - st.tick) % st.len), left: undefined, link: -1 };
+            }
             const r = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link);
-            queue.push({ tick, time: when, idx: r.idx, fired: r.fired, pi: rt.pi, si: rt.si });
+            queue.push({ tick: st ? rt.n : tick, time: when, idx: r.idx, fired: r.fired, ins: r.ins, pi: rt.pi, si: rt.si });
             if (queue.length > 96) queue.shift();
         }
         nextTime += d;
@@ -541,7 +558,9 @@ function draw() {
     if (hit) {
         if (followOn && hit.si >= 0 && hit.pi !== state.cur) followPattern(hit.pi);       // mode Chanson : l'affichage suit le pattern qui joue
         if (hit.pi === state.cur) { setNow(hit); flash(hit.fired); } else clearNow();     // la tête de lecture ne se montre que sur le pattern affiché
+        flashMix(hit.fired, hit.ins);                     // pastilles du mixeur : quel que soit le pattern affiché
         markPlaying(hit.pi, hit.si);
+        if (live.rate) renderLiveTempo();
     }
     raf = requestAnimationFrame(draw);
 }
@@ -882,10 +901,24 @@ function blink(ti) {
 function flash(fired) {
     fired.forEach((on, ti) => { if (on && ti < DRUMS.length) blink(ti); });
 }
+// Pastilles de l'onglet Mixage : la même animation que celles de la grille (pistes de batterie et instruments de la mélodie)
+function blinkEl(l) {
+    if (!l) return;
+    l.classList.remove('on');
+    void l.offsetWidth;
+    l.classList.add('on');
+}
+function flashMix(fired, ins) {
+    const dm = $('drumMix'), im = $('insMix');
+    if (dm && dm.offsetParent) fired.forEach((on, ti) => { if (on && ti < DRUMS.length) blinkEl(dm.querySelector('.drum-row[data-t="' + ti + '"] .dot')); });
+    if (im && im.offsetParent && ins) ins.forEach(k => blinkEl(im.querySelector('.ins-row[data-ins="' + k + '"] .dot')));
+}
 function auditionDrum(ti, lv) {
     if (!SeqAudio.init()) return;
     SeqAudio.playDrum(DRUMS[ti].id, DRUMS[ti].drum, SeqAudio.now() + 0.01, 0.9 * (LV_GAIN[lv] || 1));
     blink(ti);
+    const dm = $('drumMix');
+    if (dm) blinkEl(dm.querySelector('.drum-row[data-t="' + ti + '"] .dot'));
 }
 function auditionNote(r, ins) {
     if (!SeqAudio.init() || !rowsInfo[r]) return;
@@ -905,6 +938,20 @@ function renderTempo() {
     $('bpmBig').value = state.bpm;
     $('tempo').value = state.bpm;
     paintRange($('tempo'));
+    if (document.activeElement !== $('ltFixed')) $('ltFixed').value = state.bpm;
+    paintRange($('ltFixed'));
+    renderLiveTempo();
+}
+// Tempo joué (variateurs du direct) : affiché en haut du bloc « Tempo en direct », et dans l'en-tête s'il diffère
+function renderLiveTempo() {
+    const e = Math.round(effBpm()), diff = e !== state.bpm;
+    $('ltNow').textContent = e;
+    $('ltBase').textContent = diff ? ' · morceau : ' + state.bpm : '';
+    $('ltNow').parentElement.classList.toggle('moved', diff);
+    $('bpm').parentElement.classList.toggle('live-moved', diff);
+    $('bpm').parentElement.title = diff ? 'Tempo joué en direct : ' + e + ' BPM' : '';
+    const r = live.rate;
+    $('ltRateOut').textContent = (r > 0 ? '+' : r < 0 ? '−' : '') + String(Math.abs(r)).replace('.', ',') + ' BPM / mesure';
 }
 function renderSwing() {
     const tri = state.div === 12;
@@ -1844,7 +1891,7 @@ function renderMixer() {
         row.dataset.ins = k;
         const name = el('span', 'ins-name');
         name.append(el('i', 'dot'), el('span', null, def.label));
-        name.firstChild.style.background = def.color;
+        name.firstChild.style.setProperty('--c', def.color);
         const inp = el('input', 'rng');
         inp.type = 'range'; inp.min = 0; inp.max = 150; inp.step = 1; inp.value = state.insVol[k];
         inp.style.setProperty('--sl-accent', def.color);
@@ -2700,6 +2747,7 @@ document.addEventListener('keydown', e => {
     if (t && t.closest && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.closest('[contenteditable="true"]'))) return;
     if (t && t.tagName === 'INPUT' && KB_NON_TEXT.indexOf(t.type) === -1) return;
     if (Projects.isOpen() && t && t.closest && t.closest('#savedModal')) return;
+    if (t && t.closest && t.closest('#asideGrip, #fxPads')) return;          // la poignée et les effets gardent leurs touches
     const combo = Shortcuts.kbCombo(e);
     if (!combo) return;
     // liste déroulante : ses lettres et ses flèches servent à choisir ; curseur : ses flèches le déplacent
@@ -2833,6 +2881,172 @@ function openShortcutsPanel() {
     if (list) list.scrollTop = 0;
 }
 $('kbBtn').addEventListener('click', openShortcutsPanel);
+
+/* ---------- Tempo en direct (onglet Mixage) ---------- */
+// Fixe : le tempo du morceau. Élastique : écart temporaire, qui revient à 0 au relâchement. Continu : dérive en BPM par mesure.
+// Par saut : change le tempo du morceau d'un coup. Seuls « Fixe » et « Par saut » modifient le projet (et s'annulent).
+(function () {
+    const KEY = 'sequenceur-tempo-direct-v1';
+    let mode = 'fixed';
+    try { mode = localStorage.getItem(KEY) || 'fixed'; } catch (e) { /* ignoré */ }
+    function setMode(m) {
+        mode = ['fixed', 'elastic', 'drift', 'jump'].indexOf(m) !== -1 ? m : 'fixed';
+        $('ltModes').querySelectorAll('[data-lt]').forEach(b => { const on = b.dataset.lt === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        document.querySelectorAll('.lt-pane').forEach(p => { p.hidden = p.dataset.ltp !== mode; });
+        try { localStorage.setItem(KEY, mode); } catch (e) { /* ignoré */ }
+    }
+    setMode(mode);
+    $('ltModes').addEventListener('click', e => { const b = e.target.closest('[data-lt]'); if (b) setMode(b.dataset.lt); });
+    // Fixe
+    $('ltFixed').addEventListener('input', e => { paintRange(e.target); setBpm(+e.target.value); });
+    // Élastique : le curseur revient au centre (et le tempo à la base) quand on le lâche
+    const el = $('ltElastic');
+    let back = 0;
+    const setElastic = v => { live.elastic = v / 100; el.value = v; paintRange(el); renderLiveTempo(); };
+    el.addEventListener('input', () => { cancelAnimationFrame(back); setElastic(+el.value); });
+    const release = () => {
+        cancelAnimationFrame(back);
+        const from = +el.value, t0 = performance.now(), dur = 350;
+        const step = now => {
+            const k = Math.min(1, (now - t0) / dur), v = Math.round(from * Math.pow(1 - k, 3));
+            setElastic(v);
+            if (k < 1) back = requestAnimationFrame(step);
+        };
+        back = requestAnimationFrame(step);
+    };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    el.addEventListener('change', release);
+    el.addEventListener('keyup', e => { if (/^Arrow|Home|End|Page/.test(e.key)) release(); });
+    // Continu
+    $('ltRate').addEventListener('input', e => { live.rate = +e.target.value; paintRange(e.target); renderLiveTempo(); });
+    $('ltStop').addEventListener('click', () => { live.rate = 0; $('ltRate').value = 0; paintRange($('ltRate')); renderLiveTempo(); });
+    $('ltBack').addEventListener('click', () => { live.rate = 0; live.drift = 0; $('ltRate').value = 0; paintRange($('ltRate')); renderLiveTempo(); });
+    $('ltKeep').addEventListener('click', () => {
+        const e = Math.round(effBpm());
+        live.rate = 0; live.drift = 0; $('ltRate').value = 0; paintRange($('ltRate'));
+        setBpm(e);
+    });
+    // Par saut
+    $('ltJumps').addEventListener('click', e => {
+        const b = e.target.closest('[data-j]');
+        if (!b) return;
+        const j = b.dataset.j, v = state.bpm;
+        setBpm(j === '/2' ? v / 2 : j === '*2' ? v * 2 : v + (+j));
+    });
+    paintRange(el); paintRange($('ltRate'));
+})();
+
+/* ---------- Effets en direct (onglet Mixage) ---------- */
+// Un effet joue tant qu'on appuie sur son bouton ; avec « Verrou », un appui l'allume et un autre l'éteint.
+// L'intensité règle chaque effet (fréquence du filtre, retour de l'écho, dose de disto, longueur de la répétition…).
+const STUTTER_LEN = a => Math.max(1, Math.round(state.div / 4 / (a < 0.34 ? 1 : a < 0.67 ? 2 : 4)));    // un temps, un demi, un quart
+function setFx(name, on) {
+    on = !!on;
+    if (!!live.fx[name] === on) return;
+    if (on && !SeqAudio.init()) return;
+    live.fx[name] = on;
+    if (name === 'stutter') live.stutter = on ? { len: STUTTER_LEN(live.amount), tick: null } : null;
+    else {
+        if (name === 'echo' && on) SeqAudio.setEchoTime(stepDur() * (state.div === 12 ? 2 : 3));
+        SeqAudio.setLiveFx(name, on, live.amount);
+    }
+    const b = $('fxPads').querySelector('[data-fx="' + name + '"]');
+    if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+}
+(function () {
+    const pads = $('fxPads');
+    pads.querySelectorAll('.fx-pad').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    const held = new Map();                            // pointeur → effet tenu
+    pads.addEventListener('pointerdown', e => {
+        const b = e.target.closest('.fx-pad');
+        if (!b) return;
+        e.preventDefault();
+        const name = b.dataset.fx;
+        if (live.latch) { setFx(name, !live.fx[name]); return; }
+        try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ }
+        held.set(e.pointerId, name);
+        setFx(name, true);
+    });
+    const up = e => { const name = held.get(e.pointerId); if (!name) return; held.delete(e.pointerId); if (!live.latch) setFx(name, false); };
+    pads.addEventListener('pointerup', up);
+    pads.addEventListener('pointercancel', up);
+    pads.addEventListener('lostpointercapture', up);
+    pads.addEventListener('contextmenu', e => { if (e.target.closest('.fx-pad')) e.preventDefault(); });
+    pads.addEventListener('keydown', e => {           // clavier : Entrée / Espace allument ou éteignent
+        const b = e.target.closest('.fx-pad');
+        if (!b || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault(); e.stopPropagation();
+        setFx(b.dataset.fx, !live.fx[b.dataset.fx]);
+    });
+    pads.addEventListener('click', e => e.preventDefault());
+    $('fxLatch').addEventListener('click', () => {
+        live.latch = !live.latch;
+        $('fxLatch').setAttribute('aria-pressed', live.latch ? 'true' : 'false');
+        if (!live.latch) Object.keys(live.fx).forEach(k => setFx(k, false));     // sortir du verrou éteint tout
+    });
+    const amt = $('fxAmount');
+    amt.addEventListener('input', () => {
+        live.amount = +amt.value / 100;
+        $('fxAmountOut').textContent = amt.value;
+        paintRange(amt);
+        Object.keys(live.fx).forEach(k => {
+            if (!live.fx[k]) return;
+            if (k === 'stutter') { if (live.stutter) live.stutter.len = STUTTER_LEN(live.amount); }
+            else SeqAudio.setLiveFx(k, true, live.amount);
+        });
+    });
+    paintRange(amt);
+})();
+
+/* ---------- Colonne de réglages : largeur réglable (poignée entre la colonne et les grilles) ---------- */
+(function () {
+    const KEY = 'sequenceur-colonne-largeur-v1', grip = $('asideGrip'), DEF = 300, MIN = 220, MAX = 640, SHUT = 150;
+    let w = DEF;
+    try { const v = +localStorage.getItem(KEY); if (v >= MIN && v <= MAX) w = v; } catch (e) { /* ignoré */ }
+    const apply = v => {
+        w = clamp(Math.round(v), MIN, Math.min(MAX, window.innerWidth - 420));
+        document.documentElement.style.setProperty('--aside-w', w + 'px');
+        grip.setAttribute('aria-valuenow', w);
+        requestAnimationFrame(() => fitSoon());          // (plein écran : la largeur change)
+    };
+    const keep = () => { try { localStorage.setItem(KEY, String(w)); } catch (e) { /* ignoré */ } };
+    grip.setAttribute('aria-valuemin', MIN); grip.setAttribute('aria-valuemax', MAX);
+    apply(w);
+    grip.addEventListener('pointerdown', e => {
+        if (e.button > 0) return;
+        e.preventDefault();
+        const x0 = e.clientX, w0 = w;
+        try { grip.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ }
+        document.body.classList.add('aside-resizing');
+        const move = ev => {
+            const nw = w0 + ev.clientX - x0;
+            grip.classList.toggle('will-close', nw < SHUT);
+            apply(nw);
+        };
+        const end = ev => {
+            grip.removeEventListener('pointermove', move);
+            grip.removeEventListener('pointerup', end);
+            grip.removeEventListener('pointercancel', end);
+            document.body.classList.remove('aside-resizing');
+            grip.classList.remove('will-close');
+            if (w0 + ev.clientX - x0 < SHUT) { apply(w0); $('asideBtn').click(); }       // tirée presque jusqu'au bord : la colonne se replie
+            keep();
+        };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', end);
+        grip.addEventListener('pointercancel', end);
+    });
+    grip.addEventListener('dblclick', () => { apply(DEF); keep(); });
+    grip.addEventListener('keydown', e => {
+        const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
+        if (e.key === 'Home') { e.preventDefault(); apply(DEF); keep(); return; }
+        if (!d) return;
+        e.preventDefault(); e.stopPropagation();
+        apply(w + (e.shiftKey ? d * 4 : d)); keep();
+    });
+    window.addEventListener('resize', () => apply(w));
+})();
 
 /* ---------- Faux plein écran ---------- */
 // 'all' : les deux grilles · 'drum' : la batterie seule · 'mel' : la mélodie seule · '' : affichage normal.
