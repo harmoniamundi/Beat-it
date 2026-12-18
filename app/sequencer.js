@@ -2879,6 +2879,64 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); }, true);
 
+// Rubriques repliables du panneau de gauche (onglets Rythme, Mixage, Options) et du panneau de réglages des pas :
+// un clic sur le titre d'une rubrique (chevron) replie ou déplie son contenu ; ce qui est à droite du titre (badge, bouton)
+// reste visible. Les rubriques repliées sont gardées dans le navigateur (réglage de l'outil : ni projet, ni historique).
+(function () {
+    const KEY = 'sequenceur-plis-v1';
+    let shut = {};
+    try { shut = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { shut = {}; }
+    const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(shut)); } catch (e) { /* ignoré */ } };
+    const CHEV = '<svg class="fold-chev" width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>';
+    let n = 0;
+    // title : élément du titre ; body : éléments à replier ; id : clé de mémorisation
+    function foldable(title, items, id) {
+        if (!title || !items.length) return;
+        const body = el('div', 'fold-body');
+        body.id = 'fold-' + (++n);
+        items[0].before(body);
+        items.forEach(x => body.append(x));
+        title.classList.add('fold-title');
+        title.insertAdjacentHTML('afterbegin', CHEV);
+        title.setAttribute('role', 'button');
+        title.tabIndex = 0;
+        title.setAttribute('aria-controls', body.id);
+        const set = (closed) => {
+            body.hidden = closed;
+            title.setAttribute('aria-expanded', closed ? 'false' : 'true');
+            title.closest('.block, .fold-group, .insp-body') && title.parentElement.classList.toggle('is-folded', closed);
+        };
+        set(!!shut[id]);
+        const toggle = (e) => {
+            if (e.target.closest('.qbtn')) return;                     // le « ? » des explications garde son rôle
+            e.preventDefault();
+            const closed = !body.hidden;
+            set(closed);
+            if (closed) shut[id] = 1; else delete shut[id];
+            keep();
+        };
+        title.addEventListener('click', toggle);
+        title.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') toggle(e); });
+    }
+    const name = t => t.textContent.trim();
+    // Colonne de gauche : chaque bloc d'un onglet ; le titre est son premier .lbl (seul, ou dans une ligne avec un badge ou un bouton)
+    document.querySelectorAll('#asideBody .tab-pane > .block').forEach(b => {
+        if (b.hidden) return;
+        const t = b.querySelector('.lbl');
+        if (!t) return;
+        const line = t.parentElement === b ? t : t.closest('.row-between');
+        if (!line || line.parentElement !== b) return;
+        foldable(t, Array.from(b.children).filter(x => x !== line), 'a:' + (b.closest('.tab-pane').dataset.pane) + ':' + name(t));
+    });
+    // Panneau des réglages des pas : chaque groupe ouvert par un titre bleu (.fx-title), jusqu'au titre suivant
+    document.querySelectorAll('#insp .fx-title').forEach(t => {
+        const items = [];
+        for (let x = t.nextElementSibling; x && !x.classList.contains('fx-title') && !(x.tagName === 'BUTTON' && x.parentElement.classList.contains('insp-body')); x = x.nextElementSibling) items.push(x);
+        t.parentElement.classList.add('fold-group');
+        foldable(t, items, 'i:' + name(t));
+    });
+})();
+
 // Aides : les explications sont repliées ; un petit « ? » à côté du titre de chaque bloc les montre.
 // « Afficher toutes les explications » (Options) les montre toutes. Les messages d'état (avec un id) ne sont pas concernés.
 (function () {

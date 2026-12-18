@@ -272,6 +272,14 @@ option, optgroup { background: var(--c-card); color: #fff; }
 .panel.folded > .bar { border-bottom: 0; }
 .panel.folded > .bar .bar-tools { display: none; }
 .fold-body[hidden] { display: none !important; }
+/* Rubriques repliables de la colonne de gauche et du panneau des pas : le titre (avec son chevron) replie la rubrique */
+.fold-title { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; user-select: none; -webkit-user-select: none; border-radius: 0.3rem; }
+.fold-title:hover, .fold-title:hover .fold-chev { color: #fff; }
+.fold-title:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+.block > .fold-body { display: flex; flex-direction: column; gap: 0.5rem; }
+.fx-title.fold-title { display: flex; margin-top: 0.4rem; }
+.fx-title.fold-title .fold-chev { color: inherit; }
+.insp-body > .fold-body { display: flex; flex-direction: column; gap: inherit; }
 .fold-line {
     display: flex; align-items: center; gap: 0.45rem; width: 100%; margin: 0; padding: 0.55rem 1rem 0;
     background: none; border: 0; color: var(--t-muted); font: inherit; font-size: 0.75rem; font-weight: 700; text-align: left; cursor: pointer;
@@ -1353,3 +1361,4 @@ body.tb-perf .tb-port { width: 22px; height: 22px; margin-top: -11px; right: -12
 .np-go:hover { background: #1d4ed8; }
 
 .tb-fs[aria-pressed="true"] { color: #fff; background: var(--c-btn-hover); }
+#iSndBlock:not([hidden]), #iSndBlock > .fold-body { display: flex; flex-direction: column; gap: 0.7rem; }
