@@ -47,6 +47,9 @@ const SeqAudio = (() => {
     function createEngine(opts) {
     opts = opts || {};
     let ctx = null, master, comp, drumBus, melBus, melRev, reverbIn, noiseBuf, satCurve, rt, irBuf = null, live = null;
+    let drumBusFx = null, melBusFx = null;              // (appli) bus des sons aiguillés vers les effets en direct
+    const route = { d: {}, m: {} };                     // aiguillage : piste / instrument → passe par les effets (défaut : oui)
+    const routed = (kind, k) => route[kind][k] !== false;
     const trackGain = {}, nodes = [], players = {}, ins = {}, insOn = {};
     const banks = opts.banks || {};                   // échantillons « maison » chargés : fichier → { state, keys, buf, promise }
     const sounds = Object.assign({}, opts.sounds), rev = {};                      // son (voir sound-lib.js) et numéro de version de chaque instrument
@@ -90,60 +93,133 @@ const SeqAudio = (() => {
     }
 
     // ---- Effets en direct (moteur de l'appli seulement : jamais dans les exports) ----
-    // master → passe-bas → passe-haut → (sec + disto) → sortie ; écho (synchronisé au tempo) et grande réverb en parallèle.
-    // Coupe batterie / coupe mélodie : un gain entre chaque bus et le master.
+    // Deux chemins vers la sortie : le son direct (master) et le son aiguillé vers les effets (live.in), au choix piste par
+    // piste et instrument par instrument (setFxRoute). Chaîne des effets :
+    //   entrée → passe-bas → passe-haut → wah → (sec + disto + bitcrush) → post → hachoir → sortie
+    //   en parallèle depuis post : écho, ping-pong, grande réverb, flanger, phaser.
+    // Coupe batterie / coupe mélodie : un gain entre chaque bus et sa destination (les deux chemins).
     function distCurve() {
-        const n = 2048, c = new Float32Array(n);
-        for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = Math.tanh(x * 6) * 0.8 + Math.sign(x) * Math.min(1, Math.abs(x) * 3) * 0.2; }
+        const n = 2049, c = new Float32Array(n);          // longueur impaire : le zéro tombe pile sur un point (pas de décalage continu)
+        for (let i = 0; i < n; i++) { const x = i * 2 / (n - 1) - 1; c[i] = Math.tanh(x * 6) * 0.8 + Math.sign(x) * Math.min(1, Math.abs(x) * 3) * 0.2; }
+        return c;
+    }
+    function crushCurve(bits) {                        // marches d'escalier : moins de bits, plus de grain
+        const n = 4097, c = new Float32Array(n), q = Math.pow(2, bits - 1);
+        for (let i = 0; i < n; i++) { const x = i * 2 / (n - 1) - 1; c[i] = Math.round(x * q) / q; }
         return c;
     }
     function buildLive(out) {
         const L = {};
         const g = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
+        const osc = (type, f) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.start(); return o; };
         L.in = g(1);
-        L.lp = ctx.createBiquadFilter(); L.lp.type = 'lowpass'; L.lp.frequency.value = 20000; L.lp.Q.value = 0.7;
-        L.hp = ctx.createBiquadFilter(); L.hp.type = 'highpass'; L.hp.frequency.value = 10; L.hp.Q.value = 0.7;
+        L.lp = ctx.createBiquadFilter(); L.lp.type = 'lowpass'; L.lp.frequency.value = ctx.sampleRate / 2; L.lp.Q.value = 0.7;
+        L.hp = ctx.createBiquadFilter(); L.hp.type = 'highpass'; L.hp.frequency.value = 1; L.hp.Q.value = 0.7;
+        // wah : bosse de fréquence qui balance au rythme d'une noire
+        L.wah = ctx.createBiquadFilter(); L.wah.type = 'peaking'; L.wah.frequency.value = 900; L.wah.Q.value = 3; L.wah.gain.value = 0;
+        L.wahLfo = osc('sine', 2); L.wahDepth = g(0); L.wahLfo.connect(L.wahDepth); L.wahDepth.connect(L.wah.frequency);
+        L.in.connect(L.lp); L.lp.connect(L.hp); L.hp.connect(L.wah);
+        // grain : sec + disto + bitcrush
         L.dry = g(1); L.distIn = g(1); L.dist = ctx.createWaveShaper(); L.dist.curve = distCurve(); L.dist.oversample = '2x'; L.distWet = g(0);
-        L.post = g(1); L.out = g(1);
-        L.in.connect(L.lp); L.lp.connect(L.hp);
-        L.hp.connect(L.dry); L.dry.connect(L.post);
-        L.hp.connect(L.distIn); L.distIn.connect(L.dist); L.dist.connect(L.distWet); L.distWet.connect(L.post);
-        L.post.connect(L.out);
+        L.crush = ctx.createWaveShaper(); L.crush.curve = crushCurve(4); L.crushWet = g(0);
+        L.post = g(1);
+        L.wah.connect(L.dry); L.dry.connect(L.post);
+        L.wah.connect(L.distIn); L.distIn.connect(L.dist); L.dist.connect(L.distWet); L.distWet.connect(L.post);
+        L.wah.connect(L.crush); L.crush.connect(L.crushWet); L.crushWet.connect(L.post);
+        // hachoir (trémolo carré au rythme des doubles-croches) puis sortie
+        L.trem = g(1); L.tremLfo = osc('square', 4); L.tremDepth = g(0); L.tremLfo.connect(L.tremDepth); L.tremDepth.connect(L.trem.gain);
+        L.out = g(1);
+        L.post.connect(L.trem); L.trem.connect(L.out);
+        // écho
         L.delay = ctx.createDelay(2); L.delay.delayTime.value = 0.3; L.fb = g(0.4); L.echoSend = g(0); L.echoWet = g(0.9);
         L.post.connect(L.echoSend); L.echoSend.connect(L.delay); L.delay.connect(L.fb); L.fb.connect(L.delay); L.delay.connect(L.echoWet); L.echoWet.connect(L.out);
-        L.verbSend = g(0); L.verbWet = g(0.9);
-        L.post.connect(L.verbSend);
-        L.verbConv = ctx.createConvolver();
-        L.verbSend.connect(L.verbConv); L.verbConv.connect(L.verbWet); L.verbWet.connect(L.out);
+        // ping-pong : l'écho saute d'un côté à l'autre
+        L.ppSend = g(0); L.ppL = ctx.createDelay(2); L.ppR = ctx.createDelay(2); L.ppFb = g(0.45); L.ppWet = g(0.9);
+        L.ppL.delayTime.value = 0.3; L.ppR.delayTime.value = 0.3;
+        const merge = ctx.createChannelMerger(2);
+        L.post.connect(L.ppSend); L.ppSend.connect(L.ppL); L.ppL.connect(L.ppR); L.ppR.connect(L.ppFb); L.ppFb.connect(L.ppL);
+        L.ppL.connect(merge, 0, 0); L.ppR.connect(merge, 0, 1); merge.connect(L.ppWet); L.ppWet.connect(L.out);
+        // grande réverb
+        L.verbSend = g(0); L.verbWet = g(0.9); L.verbConv = ctx.createConvolver();
+        L.post.connect(L.verbSend); L.verbSend.connect(L.verbConv); L.verbConv.connect(L.verbWet); L.verbWet.connect(L.out);
+        // flanger : retard très court qui ondule, avec retour
+        L.flSend = g(0); L.flDelay = ctx.createDelay(0.05); L.flDelay.delayTime.value = 0.004; L.flFb = g(0.6); L.flWet = g(0.8);
+        L.flLfo = osc('sine', 0.25); L.flDepth = g(0.0025); L.flLfo.connect(L.flDepth); L.flDepth.connect(L.flDelay.delayTime);
+        L.post.connect(L.flSend); L.flSend.connect(L.flDelay); L.flDelay.connect(L.flFb); L.flFb.connect(L.flDelay); L.flDelay.connect(L.flWet); L.flWet.connect(L.out);
+        // phaser : quatre filtres passe-tout qui glissent ensemble (le son « tourne »)
+        L.phSend = g(0); L.phWet = g(0.9); L.phLfo = osc('sine', 0.4); L.phDepth = g(0);
+        L.phLfo.connect(L.phDepth);
+        let last = L.phSend;
+        for (let k = 0; k < 4; k++) {
+            const ap = ctx.createBiquadFilter(); ap.type = 'allpass'; ap.frequency.value = 700 + 500 * k; ap.Q.value = 0.8;
+            L.phDepth.connect(ap.frequency);
+            last.connect(ap); last = ap;
+        }
+        L.post.connect(L.phSend); last.connect(L.phWet); L.phWet.connect(L.out);
         L.out.connect(out);
-        L.drumKill = g(1); L.melKill = g(1); L.melRevKill = g(1);
+        L.drumKill = g(1); L.melKill = g(1); L.melRevKill = g(1); L.drumKillFx = g(1); L.melKillFx = g(1);
         L.state = {};
+        L.step = 0.14;
         return L;
     }
-    // name : 'lp' (filtre passe-bas), 'hp' (passe-haut), 'echo', 'verb' (grande réverb), 'dist', 'killDrum', 'killMel'
+    // Tempo (durée d'un pas, en secondes) : écho, ping-pong, wah et hachoir restent calés sur la mesure
+    function setLiveTempo(step, stepsPerBeat) {
+        if (!live || !(step > 0)) return;
+        const t = ctx.currentTime, spb = stepsPerBeat || 4;
+        live.step = step;
+        const echo = Math.min(1.9, step * (spb === 3 ? 2 : 3));            // croche pointée (ou croche de triolet)
+        live.delay.delayTime.setTargetAtTime(echo, t, 0.05);
+        live.ppL.delayTime.setTargetAtTime(Math.min(1.9, step * 2), t, 0.05);
+        live.ppR.delayTime.setTargetAtTime(Math.min(1.9, step * 2), t, 0.05);
+        live.wahLfo.frequency.setTargetAtTime(1 / (step * spb), t, 0.05);    // une oscillation par temps
+        live.tremLfo.frequency.setTargetAtTime(1 / (step * 2), t, 0.02);     // ouvert un pas, fermé un pas
+    }
+    const setEchoTime = sec => setLiveTempo(sec / 3);
+    // name : 'lp', 'hp', 'wah', 'phaser', 'echo', 'pingpong', 'verb', 'flanger', 'dist', 'crush', 'chop', 'killDrum', 'killMel'
     // amount : intensité 0…1
     function setLiveFx(name, on, amount) {
         if (!live) return;
         const t = ctx.currentTime, a = Math.max(0, Math.min(1, amount == null ? 0.6 : amount));
         const to = (param, v, tau) => { param.cancelScheduledValues(t); param.setTargetAtTime(v, t, tau); };
         live.state[name] = !!on;
+        const grain = () => {                           // disto et bitcrush se partagent le son sec
+            const d = live.state.dist ? a : 0, c = live.state.crush ? a : 0;
+            to(live.distWet.gain, live.state.dist ? 0.35 + 0.65 * d : 0, 0.01);
+            to(live.distIn.gain, live.state.dist ? 1 + 3 * d : 1, 0.01);
+            to(live.crushWet.gain, live.state.crush ? 0.8 : 0, 0.01);
+            to(live.dry.gain, Math.max(0, 1 - (live.state.dist ? 0.6 * d : 0) - (live.state.crush ? 0.9 : 0)), 0.01);
+            if (live.state.crush) live.crush.curve = crushCurve(Math.round(6 - 4 * c));     // de 6 à 2 bits
+        };
         switch (name) {
-            case 'lp': to(live.lp.frequency, on ? 2400 * Math.pow(0.06, a) + 90 : 20000, on ? 0.06 : 0.04); to(live.lp.Q, on ? 4 + 8 * a : 0.7, 0.05); break;
-            case 'hp': to(live.hp.frequency, on ? 250 + 2600 * a : 10, on ? 0.06 : 0.04); to(live.hp.Q, on ? 3 + 6 * a : 0.7, 0.05); break;
+            case 'lp': to(live.lp.frequency, on ? 2400 * Math.pow(0.06, a) + 90 : ctx.sampleRate / 2, on ? 0.06 : 0.04); to(live.lp.Q, on ? 4 + 8 * a : 0.7, 0.05); break;
+            case 'hp': to(live.hp.frequency, on ? 250 + 2600 * a : 1, on ? 0.06 : 0.04); to(live.hp.Q, on ? 3 + 6 * a : 0.7, 0.05); break;
+            case 'wah': to(live.wah.gain, on ? 10 + 12 * a : 0, 0.03); to(live.wahDepth.gain, on ? 400 + 900 * a : 0, 0.03); to(live.wah.Q, on ? 2 + 6 * a : 3, 0.05); break;
+            case 'phaser': to(live.phSend.gain, on ? 0.9 : 0, 0.03); to(live.phDepth.gain, on ? 300 + 900 * a : 0, 0.05); live.phLfo.frequency.setTargetAtTime(0.2 + 1.2 * a, t, 0.1); break;
             case 'echo': to(live.echoSend.gain, on ? 0.55 : 0, 0.01); to(live.fb.gain, 0.25 + 0.5 * a, 0.05); break;
+            case 'pingpong': to(live.ppSend.gain, on ? 0.6 : 0, 0.01); to(live.ppFb.gain, 0.3 + 0.45 * a, 0.05); break;
             case 'verb':
                 if (on && !live.verbConv.buffer && irBuf) live.verbConv.buffer = irBuf;
                 to(live.verbSend.gain, on ? 0.5 + 0.9 * a : 0, on ? 0.02 : 0.15); break;
-            case 'dist': to(live.distWet.gain, on ? 0.35 + 0.65 * a : 0, 0.01); to(live.dry.gain, on ? 1 - 0.6 * a : 1, 0.01); to(live.distIn.gain, on ? 1 + 3 * a : 1, 0.01); break;
-            case 'killDrum': to(live.drumKill.gain, on ? 0 : 1, 0.006); break;
-            case 'killMel': to(live.melKill.gain, on ? 0 : 1, 0.006); to(live.melRevKill.gain, on ? 0 : 1, 0.006); break;
+            case 'flanger': to(live.flSend.gain, on ? 0.8 : 0, 0.02); to(live.flFb.gain, 0.3 + 0.6 * a, 0.05); live.flLfo.frequency.setTargetAtTime(0.1 + 0.6 * a, t, 0.1); break;
+            case 'dist': case 'crush': grain(); break;
+            case 'chop': to(live.tremDepth.gain, on ? 0.5 * (0.4 + 0.6 * a) : 0, 0.005); to(live.trem.gain, on ? 1 - 0.5 * (0.4 + 0.6 * a) : 1, 0.005); break;
+            case 'killDrum': to(live.drumKill.gain, on ? 0 : 1, 0.006); to(live.drumKillFx.gain, on ? 0 : 1, 0.006); break;
+            case 'killMel': to(live.melKill.gain, on ? 0 : 1, 0.006); to(live.melKillFx.gain, on ? 0 : 1, 0.006); to(live.melRevKill.gain, on ? 0 : 1, 0.006); break;
         }
     }
-    // Écho : son retard suit le tempo (sec), pour rester calé sur la mesure
-    function setEchoTime(sec) {
-        if (!live || !(sec > 0)) return;
-        live.delay.delayTime.setTargetAtTime(Math.min(1.9, sec), ctx.currentTime, 0.05);
+    // Aiguillage : kind 'd' (piste de batterie) ou 'm' (instrument de la mélodie) ; on = passe par les effets
+    function setFxRoute(kind, k, on) {
+        if (kind !== 'd' && kind !== 'm') return;
+        route[kind][k] = !!on;
+        if (!live) return;
+        const node = kind === 'd' ? trackGain[k] : (ins[k] && ins[k].vol);
+        if (!node) return;                              // pas encore créé : il naîtra au bon endroit
+        try { node.disconnect(kind === 'd' ? drumBus : melBus); } catch (e) { /* ignoré */ }
+        try { node.disconnect(kind === 'd' ? drumBusFx : melBusFx); } catch (e) { /* ignoré */ }
+        node.connect(kind === 'd' ? (on ? drumBusFx : drumBus) : (on ? melBusFx : melBus));
     }
+    const drumDest = id => (live && routed('d', id)) ? drumBusFx : drumBus;
+    const melDest = k => (live && routed('m', k)) ? melBusFx : melBus;
 
     // `testCtx` : contexte audio fourni par les tests (OfflineAudioContext) ; sinon on en crée un.
     function init(testCtx) {
@@ -158,12 +234,18 @@ const SeqAudio = (() => {
             master.gain.value = 0.9;
             const sink = opts.bypassComp ? ctx.destination : comp;
             if (!opts.bypassComp) comp.connect(ctx.destination);
-            if (!opts.offline) { live = buildLive(sink); master.connect(live.in); }      // effets en direct : appli seulement
-            else master.connect(sink);
+            master.connect(sink);                                         // son direct
+            if (!opts.offline) live = buildLive(master);                  // effets en direct (appli seulement) : ils rejoignent le son direct au master
             drumBus = ctx.createGain(); drumBus.gain.value = vols.drum;
             melBus = ctx.createGain(); melBus.gain.value = vols.mel;
-            if (live) { drumBus.connect(live.drumKill); live.drumKill.connect(master); melBus.connect(live.melKill); live.melKill.connect(master); }
-            else { drumBus.connect(master); melBus.connect(master); }
+            if (live) {
+                drumBusFx = ctx.createGain(); drumBusFx.gain.value = vols.drum;
+                melBusFx = ctx.createGain(); melBusFx.gain.value = vols.mel;
+                drumBus.connect(live.drumKill); live.drumKill.connect(master);
+                melBus.connect(live.melKill); live.melKill.connect(master);
+                drumBusFx.connect(live.drumKillFx); live.drumKillFx.connect(live.in);
+                melBusFx.connect(live.melKillFx); live.melKillFx.connect(live.in);
+            } else { drumBus.connect(master); melBus.connect(master); }
             noiseBuf = makeNoiseBuffer(ctx);
             satCurve = makeSaturationCurve();
             buildReverb();
@@ -212,7 +294,7 @@ const SeqAudio = (() => {
         if (!trackGain[id]) {
             const g = ctx.createGain();
             g.gain.value = vols.track[id] != null ? vols.track[id] : 0.8;
-            g.connect(drumBus);
+            g.connect(drumDest(id));
             trackGain[id] = g;
         }
         return trackGain[id];
@@ -298,7 +380,7 @@ const SeqAudio = (() => {
         c.vibLfo.connect(c.vibAmt);
         c.vibLfo.start();
         if (c.pan) { c.mix.connect(c.pan); c.pan.connect(c.vol); } else c.mix.connect(c.vol);
-        c.vol.connect(melBus);
+        c.vol.connect(melDest(k));
         c.rev = ctx.createGain();
         c.vol.connect(c.rev); c.rev.connect(melRev);
         applyOut(k, true);
@@ -634,7 +716,7 @@ const SeqAudio = (() => {
         g.gain.setValueAtTime(0.0001, when);
         g.gain.exponentialRampToValueAtTime(accent ? 0.5 : 0.32, when + 0.002);
         g.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
-        o.connect(g); g.connect(live ? live.out : master);       // le clic ne passe pas par les effets en direct
+        o.connect(g); g.connect(master);                          // le clic ne passe pas par les effets en direct
         o.start(when); o.stop(when + 0.06);
         nodes.push(o);
     }
@@ -647,10 +729,12 @@ const SeqAudio = (() => {
     function setDrumVolume(v) {
         vols.drum = v;
         if (drumBus) drumBus.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
+        if (drumBusFx) drumBusFx.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
     }
     function setMelodyVolume(v) {
         vols.mel = v;
         if (melBus) melBus.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
+        if (melBusFx) melBusFx.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
         if (melRev) melRev.gain.setTargetAtTime(v, ctx.currentTime, 0.01);
     }
 
@@ -668,7 +752,7 @@ const SeqAudio = (() => {
         // Promesse tenue quand tous les échantillons demandés sont chargés (ou ont échoué : le synthé de secours joue alors)
         whenLoaded() { return Promise.all(Array.from(wanted).map((k) => loadVoice(k))); },
         TIMBRES, init, now, get, playDrum, playNote, click, setTimbre, want, setInstrumentAudible, setSound, setTrackVolume, setDrumVolume, setMelodyVolume, stopAll,
-        setLiveFx, setEchoTime,
+        setLiveFx, setEchoTime, setLiveTempo, setFxRoute,
         // Pour l'éditeur : ce qui charge encore (« idle » / « loading » / « ready » / « failed »), pour un instrument
         loadState(k) {
             const v = voiceOf(k);

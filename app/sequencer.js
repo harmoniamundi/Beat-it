@@ -304,10 +304,13 @@ let playing = false, tick = 0, nextTime = 0, raf = 0;
 const queue = [];
 // Tempo joué : le tempo du morceau (state.bpm), poussé par le variateur élastique et décalé par la dérive continue
 // (« Tempo en direct », onglet Mixage). Ces deux-là ne sont pas enregistrés ; les exports se font sur le tempo du morceau.
-const live = { elastic: 0, drift: 0, rate: 0, fx: {}, amount: 0.6, latch: false, stutter: null };
-const effBpm = () => clamp(state.bpm * (1 + live.elastic) + live.drift, 30, 300);
+const live = { elastic: 0, drift: 0, rate: 0, fx: {}, amount: 0.6, latch: false, stutter: null, brake: 1, route: { d: {}, m: {} } };
+try { const r = JSON.parse(localStorage.getItem('sequenceur-effets-routage-v1')); if (r && r.d && r.m) live.route = { d: r.d, m: r.m }; } catch (e) { /* tout passe */ }
+// Aiguillage des effets en direct : une piste ('d') ou un instrument ('m') passe-t-il par les effets ? (défaut : oui)
+const fxRouted = (kind, k) => live.route[kind][k] !== false;
+const effBpm = () => clamp((state.bpm * (1 + live.elastic) + live.drift) * (live.fx.half ? 0.5 : 1) * live.brake, 5, 300);
 const stepDur = () => 60 / effBpm() / (state.div / 4);
-const effBpmWith = drift => state.bpm * (1 + live.elastic) + drift;
+const effBpmWith = drift => state.bpm * (1 + live.elastic) + drift;        // (sans demi-temps ni freinage : bornes de la dérive)
 const baseStepDur = () => 60 / state.bpm / (state.div / 4);
 
 // Les fonctions de lecture reçoivent le pattern `p` qui joue (celui de la chanson, pas forcément celui qu'on voit) ;
@@ -363,7 +366,9 @@ const humVel = () => humOn && state.hum.v ? 1 + (Math.random() * 2 - 1) * HUM_VE
 const safeWhen = t => Math.max(t, AU.now() + 0.003);
 
 function playDrumHit(dr, e, when, d, lv, off) {
-    const rat = (e && e.rat) || 1, vol = e && e.vol != null ? e.vol / 100 : 1, fx = fxOf(e);
+    let rat = (e && e.rat) || 1;
+    const vol = e && e.vol != null ? e.vol / 100 : 1, fx = fxOf(e);
+    if (live.fx.roll && AU === SeqAudio && fxRouted('d', dr.id)) rat = Math.max(rat, live.amount < 0.5 ? 2 : live.amount < 0.85 ? 3 : 4);   // effet « Roulement »
     const t0 = when + (off || 0) / 100 * d, g = LV_GAIN[lv] || 1;
     for (let k = 0; k < rat; k++) {
         AU.playDrum(dr.id, dr.drum, safeWhen(t0 + k * d / rat + humTime()),
@@ -402,7 +407,8 @@ const WRAP_OVERLAP = 0.05;
 // Notes de la mélodie jouées au pas `s` ; renvoie vrai si au moins une note part.
 // left : nombre de pas qu'il reste avant de quitter le pattern en mode Chanson (rien ailleurs : la boucle revient toujours).
 // np : en mode Chanson, pattern de l'étape suivante (null ailleurs).
-function playMelodyStep(s, L, e, when, d, p, left, np, played) {
+// only : null, ou { fx: vrai/faux } pour ne jouer que les instruments aiguillés (ou non) vers les effets (effet « Répétition »)
+function playMelodyStep(s, L, e, when, d, p, left, np, played, only) {
     const dir = p.dir[MEL], hold = (dir === 'fwd' || dir === 'bwd') && state.same !== 'repeat', sgn = dir === 'bwd' ? -1 : 1;
     const rat = (e && e.rat) || 1, vol = e && e.vol != null ? e.vol / 100 : 1, fx = fxOf(e), shift = 12 * ((e && e.oct) || 0);
     let any = false;
@@ -412,6 +418,7 @@ function playMelodyStep(s, L, e, when, d, p, left, np, played) {
         for (let l = 0; l < LAYERS; l++) {
             const ins = p.mel[l][r][s];
             if (!ins || !insAudible(ins)) continue;     // instrument coupé (M) ou hors solo (S)
+            if (only && fxRouted('m', ins) !== only.fx) continue;
             if (p.mel.some((grid, q) => q < l && grid[r][s] === ins)) continue;     // même instrument déjà joué sur ce degré et ce pas
             let len = 1, legato = false, extra = 0;
             if (hold) {
@@ -446,7 +453,8 @@ function playMelodyStep(s, L, e, when, d, p, left, np, played) {
                     }
                 }
             }
-            const span = len * d, midi = clamp(rowsInfo[r].midi + 12 * (state.insOct[ins] || 0) + shift, 21, 108);
+            const liveOct = (AU === SeqAudio && fxRouted('m', ins)) ? (live.fx.octUp ? 12 : 0) - (live.fx.octDown ? 12 : 0) : 0;    // effets « Octave + / − »
+            const span = len * d, midi = clamp(rowsInfo[r].midi + 12 * (state.insOct[ins] || 0) + shift + liveOct, 21, 108);
             for (let k = 0; k < rat; k++) {
                 const part = span / rat;
                 AU.playNote(midi, safeWhen(t0 + k * part), Math.max(0.05, part * (rat > 1 ? 0.8 : (len > 1 ? 0.98 : 0.86))) + (rat === 1 ? extra : 0),
@@ -500,9 +508,10 @@ function recordEvents(o) {
 }
 
 // Joue tout ce qui tombe sur ce pas ; renvoie la position et les pistes déclenchées (pour l'affichage).
-function triggerTick(n, when, d, pi, left, link) {
+function triggerTick(n, when, d, pi, left, link, only) {
     const p = state.pats[pi], idx = [], fired = [], ins = new Set();
     DRUMS.forEach((dr, ti) => {
+        if (only && fxRouted('d', dr.id) !== only.fx) return;
         const pos = lanePos(dr.id, n, p);
         idx[ti] = pos.idx;
         const lv = p.pat[dr.id][pos.idx];
@@ -514,7 +523,7 @@ function triggerTick(n, when, d, pi, left, link) {
     });
     const mp = lanePos(MEL, n, p), me = stepExt(MEL, mp.idx, p);
     idx[DRUMS.length] = mp.idx;
-    if (passes(me, mp.cycle) && playMelodyStep(mp.idx, effLen(MEL, p), me, when, d, p, left, link >= 0 ? state.pats[link] : null, ins)) fired[DRUMS.length] = true;
+    if (passes(me, mp.cycle) && playMelodyStep(mp.idx, effLen(MEL, p), me, when, d, p, left, link >= 0 ? state.pats[link] : null, ins, only)) fired[DRUMS.length] = true;
     return { idx, fired, ins };
 }
 
@@ -528,7 +537,7 @@ function schedule() {
             if (effBpmWith(next) > 30 && effBpmWith(next) < 300) live.drift = next;
         }
         const d = stepDur();
-        if (live.fx.echo) SeqAudio.setEchoTime(d * (state.div === 12 ? 2 : 3));      // écho : une croche pointée (ou une croche en triolets)
+        if (Math.abs(d - (live.lastStep || 0)) > 1e-4) { live.lastStep = d; SeqAudio.setLiveTempo(d, state.div / 4); }    // écho, ping-pong, wah, hachoir calés
         const lag = (state.div !== 12 && tick % 2 === 1) ? (state.swing / 100) * 0.5 * d : 0;
         const when = nextTime + lag;
         const g4 = state.div / 4;
@@ -536,11 +545,15 @@ function schedule() {
         if (tick >= 0) {                                       // (avant 0 : la mesure de compte, clic seul)
             let rt = resolveTick(tick);                        // (la chanson avance aussi pendant une répétition)
             const st = live.stutter;
-            if (st) {                                        // effet « Répétition » : on reboucle le morceau de temps saisi
-                if (st.tick == null) { st.tick = tick; st.pi = rt.pi; st.si = rt.si; st.n0 = rt.n - (rt.n % st.len); }
+            let r;
+            if (st) {                                        // effet « Répétition » : les sons aiguillés rebouclent le morceau de temps saisi,
+                if (st.tick == null) { st.tick = tick; st.pi = rt.pi; st.si = rt.si; st.n0 = rt.n - (rt.n % st.len); }   // les autres continuent
+                const plain = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link, { fx: false });
                 rt = { pi: st.pi, si: st.si, n: st.n0 + ((tick - st.tick) % st.len), left: undefined, link: -1 };
-            }
-            const r = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link);
+                r = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link, { fx: true });
+                plain.fired.forEach((f, i) => { if (f) r.fired[i] = true; });
+                plain.ins.forEach(k => r.ins.add(k));
+            } else r = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link);
             queue.push({ tick: st ? rt.n : tick, time: when, idx: r.idx, fired: r.fired, ins: r.ins, pi: rt.pi, si: rt.si });
             if (queue.length > 96) queue.shift();
         }
@@ -1883,6 +1896,7 @@ $('foldIns').addEventListener('click', e => {
 function renderMixer() {
     const keys = usedInstruments(), sig = keys.join(',');
     mixKeys = keys;
+    if ($('fxRoute').dataset.sig !== undefined) renderFxRoute();       // (après le démarrage) l'aiguillage suit les instruments utilisés
     if (sig === mixSig) return;
     mixSig = sig;
     insMixEl.textContent = '';
@@ -2941,14 +2955,31 @@ $('kbBtn').addEventListener('click', openShortcutsPanel);
 // Un effet joue tant qu'on appuie sur son bouton ; avec « Verrou », un appui l'allume et un autre l'éteint.
 // L'intensité règle chaque effet (fréquence du filtre, retour de l'écho, dose de disto, longueur de la répétition…).
 const STUTTER_LEN = a => Math.max(1, Math.round(state.div / 4 / (a < 0.34 ? 1 : a < 0.67 ? 2 : 4)));    // un temps, un demi, un quart
+// Effets du séquenceur (jeu, hauteur) ; tous les autres sont dans le moteur son (SeqAudio.setLiveFx)
+const SEQ_FX = ['stutter', 'roll', 'half', 'brake', 'octUp', 'octDown'];
+let brakeRaf = 0;
+function runBrake(on) {                                  // « Freinage » : le tempo tombe presque à l'arrêt (bande qui ralentit), puis repart
+    cancelAnimationFrame(brakeRaf);
+    if (!on) { live.brake = 1; renderLiveTempo(); return; }
+    const t0 = performance.now(), dur = 1600 - 1100 * live.amount, from = live.brake;
+    const step = now => {
+        const k = Math.min(1, (now - t0) / dur);
+        live.brake = from + (0.06 - from) * (1 - Math.pow(1 - k, 2));
+        renderLiveTempo();
+        if (k < 1 && live.fx.brake) brakeRaf = requestAnimationFrame(step);
+    };
+    brakeRaf = requestAnimationFrame(step);
+}
 function setFx(name, on) {
     on = !!on;
     if (!!live.fx[name] === on) return;
     if (on && !SeqAudio.init()) return;
     live.fx[name] = on;
     if (name === 'stutter') live.stutter = on ? { len: STUTTER_LEN(live.amount), tick: null } : null;
-    else {
-        if (name === 'echo' && on) SeqAudio.setEchoTime(stepDur() * (state.div === 12 ? 2 : 3));
+    else if (name === 'brake') runBrake(on);
+    else if (name === 'half') renderLiveTempo();
+    else if (SEQ_FX.indexOf(name) === -1) {
+        SeqAudio.setLiveTempo(stepDur(), state.div / 4);
         SeqAudio.setLiveFx(name, on, live.amount);
     }
     const b = $('fxPads').querySelector('[data-fx="' + name + '"]');
@@ -2993,11 +3024,45 @@ function setFx(name, on) {
         Object.keys(live.fx).forEach(k => {
             if (!live.fx[k]) return;
             if (k === 'stutter') { if (live.stutter) live.stutter.len = STUTTER_LEN(live.amount); }
-            else SeqAudio.setLiveFx(k, true, live.amount);
+            else if (SEQ_FX.indexOf(k) === -1) SeqAudio.setLiveFx(k, true, live.amount);
         });
     });
     paintRange(amt);
 })();
+
+// Aiguillage : quelles pistes et quels instruments passent par les effets (pastilles à cocher ; « Tout », « Batterie »,
+// « Mélodie », « Rien »). Réglage de l'outil, gardé dans le navigateur.
+function saveRoute() { try { localStorage.setItem('sequenceur-effets-routage-v1', JSON.stringify(live.route)); } catch (e) { /* ignoré */ } }
+function setRoute(kind, k, on) { live.route[kind][k] = !!on; SeqAudio.setFxRoute(kind, k, !!on); }
+function renderFxRoute() {
+    const box = $('fxRoute');
+    if (!box) return;
+    const mel = usedInstruments();
+    const sig = mel.join(',') + '|' + JSON.stringify(live.route);
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    const allD = DRUMS.every(d => fxRouted('d', d.id)), allM = mel.every(k => fxRouted('m', k));
+    const noneD = DRUMS.every(d => !fxRouted('d', d.id)), noneM = mel.every(k => !fxRouted('m', k));
+    const quick = [['all', 'Tout', allD && allM], ['drums', 'Batterie', allD && noneM], ['mel', 'Mélodie', allM && noneD], ['none', 'Rien', noneD && noneM]];
+    const famCol = { body: 'var(--blue-600)', metal: 'var(--purple-600)', skin: 'var(--emerald-600)' };
+    const chip = (kind, k, label, color) => `<button type="button" class="route-chip${fxRouted(kind, k) ? ' on' : ''}" data-kind="${kind}" data-k="${k}" style="--ic:${color}" aria-pressed="${fxRouted(kind, k)}" title="${label} : ${fxRouted(kind, k) ? 'passe par les effets' : 'son direct'}"><span class="dot"></span>${label}</button>`;
+    box.innerHTML = `<div class="route-quick seg">${quick.map(([v, t, on]) => `<button type="button" data-q="${v}" class="${on ? 'on' : ''}">${t}</button>`).join('')}</div>
+        <div class="route-chips">${DRUMS.map(d => chip('d', d.id, d.name, famCol[d.fam])).join('')}</div>
+        <div class="route-chips">${mel.map(k => chip('m', k, SeqAudio.TIMBRES[k].label, SeqAudio.TIMBRES[k].color)).join('')}</div>`;
+}
+$('fxRoute').addEventListener('click', e => {
+    const q = e.target.closest('[data-q]'), c = e.target.closest('.route-chip');
+    if (q) {
+        const v = q.dataset.q;
+        DRUMS.forEach(d => setRoute('d', d.id, v === 'all' || v === 'drums'));
+        Object.keys(SeqAudio.TIMBRES).forEach(k => setRoute('m', k, v === 'all' || v === 'mel'));
+    } else if (c) setRoute(c.dataset.kind, c.dataset.k, !fxRouted(c.dataset.kind, c.dataset.k));
+    else return;
+    saveRoute();
+    renderFxRoute();
+});
+Object.keys(live.route.d).forEach(k => SeqAudio.setFxRoute('d', k, live.route.d[k] !== false));
+Object.keys(live.route.m).forEach(k => SeqAudio.setFxRoute('m', k, live.route.m[k] !== false));
 
 /* ---------- Colonne de réglages : largeur réglable (poignée entre la colonne et les grilles) ---------- */
 (function () {
@@ -3101,7 +3166,7 @@ new MutationObserver(fitSoon).observe(melRowsEl, { childList: true });     // li
 new MutationObserver(fitSoon).observe(drumRowsEl, { childList: true });
 
 /* ---------- Démarrage ---------- */
-applyShortcutTitles();
+renderFxRoute();
 try { setView(localStorage.getItem(VIEW_KEY) || 'compose'); } catch (e) { setView('compose'); }
 load();
 syncAll();

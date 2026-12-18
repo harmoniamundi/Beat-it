@@ -184,12 +184,28 @@
                         <button type="button" id="fxLatch" class="btn-sm btn-toggle fx-latch" aria-pressed="false" title="Verrou : un appui allume l'effet, un autre l'éteint (sinon l'effet ne joue que tant qu'on appuie)">Verrou</button>
                     </div>
                     <div id="fxPads" class="fx-pads">
-                        <button type="button" class="fx-pad" data-fx="lp" style="--fx:#38bdf8" title="Filtre passe-bas : le son s'assourdit">Filtre ↓</button>
-                        <button type="button" class="fx-pad" data-fx="hp" style="--fx:#818cf8" title="Filtre passe-haut : le son s'amincit">Filtre ↑</button>
+                        <span class="fx-group">Filtres</span>
+                        <button type="button" class="fx-pad" data-fx="lp" style="--fx:#38bdf8" title="Filtre passe-bas : le son s’assourdit">Filtre ↓</button>
+                        <button type="button" class="fx-pad" data-fx="hp" style="--fx:#818cf8" title="Filtre passe-haut : le son s’amincit">Filtre ↑</button>
+                        <button type="button" class="fx-pad" data-fx="wah" style="--fx:#22d3ee" title="Wah : une bosse de fréquence qui balance au rythme des temps">Wah</button>
+                        <button type="button" class="fx-pad" data-fx="phaser" style="--fx:#60a5fa" title="Phaser : le son tourne">Phaser</button>
+                        <span class="fx-group">Espace</span>
                         <button type="button" class="fx-pad" data-fx="echo" style="--fx:#2dd4bf" title="Écho calé sur le tempo (croche pointée)">Écho</button>
+                        <button type="button" class="fx-pad" data-fx="pingpong" style="--fx:#34d399" title="Écho qui saute de gauche à droite">Ping-pong</button>
                         <button type="button" class="fx-pad" data-fx="verb" style="--fx:#a78bfa" title="Grande réverbération">Réverb</button>
+                        <button type="button" class="fx-pad" data-fx="flanger" style="--fx:#c084fc" title="Flanger : souffle de réacteur">Flanger</button>
+                        <span class="fx-group">Grain</span>
                         <button type="button" class="fx-pad" data-fx="dist" style="--fx:#fb923c" title="Distorsion">Disto</button>
-                        <button type="button" class="fx-pad" data-fx="stutter" style="--fx:#f472b6" title="Répétition : reboucle le temps en cours (un temps, un demi ou un quart selon l'intensité)">Répét.</button>
+                        <button type="button" class="fx-pad" data-fx="crush" style="--fx:#f97316" title="Bitcrush : son numérique grossier (moins de bits avec plus d’intensité)">Bitcrush</button>
+                        <button type="button" class="fx-pad" data-fx="chop" style="--fx:#facc15" title="Hachoir : le son est coupé à chaque double-croche">Hachoir</button>
+                        <span class="fx-group">Jeu</span>
+                        <button type="button" class="fx-pad" data-fx="stutter" style="--fx:#f472b6" title="Répétition : reboucle le temps en cours (un temps, un demi ou un quart selon l’intensité)">Répét.</button>
+                        <button type="button" class="fx-pad" data-fx="roll" style="--fx:#ec4899" title="Roulement : chaque coup de batterie est répété 2, 3 ou 4 fois">Roulement</button>
+                        <button type="button" class="fx-pad" data-fx="half" style="--fx:#e879f9" title="Demi-temps : tout joue deux fois plus lentement">Demi-temps</button>
+                        <button type="button" class="fx-pad" data-fx="brake" style="--fx:#d946ef" title="Freinage : le tempo tombe presque à l’arrêt, comme une bande qu’on arrête">Freinage</button>
+                        <span class="fx-group">Hauteur et coupes</span>
+                        <button type="button" class="fx-pad" data-fx="octUp" style="--fx:#a3e635" title="La mélodie monte d’une octave">Octave +</button>
+                        <button type="button" class="fx-pad" data-fx="octDown" style="--fx:#84cc16" title="La mélodie descend d’une octave">Octave −</button>
                         <button type="button" class="fx-pad" data-fx="killDrum" style="--fx:#f43f5e" title="Coupe la batterie">Sans batt.</button>
                         <button type="button" class="fx-pad" data-fx="killMel" style="--fx:#fbbf24" title="Coupe la mélodie">Sans mél.</button>
                     </div>
@@ -198,7 +214,10 @@
                         <input id="fxAmount" class="rng" type="range" min="0" max="100" step="1" value="60" aria-label="Intensité des effets">
                         <output id="fxAmountOut">60</output>
                     </div>
-                    <p class="hint">Appuyer sur un effet le fait jouer tant qu'on le tient (Verrou : un appui l'allume, un autre l'éteint). Les effets agissent en direct, sur ce qu'on entend ; ils ne sont ni enregistrés avec le projet ni dans les exports.</p>
+                    <p class="hint">Appuyer sur un effet le fait jouer tant qu'on le tient (Verrou : un appui l'allume, un autre l'éteint ; plusieurs effets peuvent jouer ensemble). Les effets agissent en direct, sur ce qu'on entend ; ils ne sont ni enregistrés avec le projet ni dans les exports.</p>
+                    <span class="lbl fx-route-lbl">Passent dans les effets</span>
+                    <div id="fxRoute" class="fx-route" role="group" aria-label="Pistes et instruments qui passent par les effets"></div>
+                    <p class="hint">Allumé : la piste ou l'instrument passe par les effets ; éteint : il reste en son direct. Vaut pour tous les effets, sauf Demi-temps et Freinage (le tempo est le même pour tous) et les deux coupes.</p>
                 </div>
         <div class="block">
                 <span class="lbl">Volumes généraux</span>

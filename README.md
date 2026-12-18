@@ -83,11 +83,23 @@ Ensuite l'appli s'ouvre comme une application et joue même sans réseau.
   « Garder ce tempo » en fait le tempo du morceau, « Revenir » retourne au tempo du morceau.
 - *Par saut* : ½, −10, −5, −1, +1, +5, +10, ×2 changent le tempo du morceau d'un coup (on peut l'annuler).
 
-**Effets en direct**, comme sur un synthé : *Filtre ↓* (passe-bas résonant), *Filtre ↑* (passe-haut), *Écho* (calé sur le tempo : croche pointée),
-*Réverb* (grande salle), *Disto*, *Répét.* (reboucle le morceau de temps en cours : un temps, un demi-temps ou un quart de temps selon l'intensité ;
-la chanson continue d'avancer dessous), *Sans batt.* et *Sans mél.* (coupent la batterie ou la mélodie).
+**Effets en direct**, comme sur un synthé (19 boutons, par familles) :
+- *Filtres* : **Filtre ↓** (passe-bas résonant), **Filtre ↑** (passe-haut), **Wah** (bosse de fréquence qui balance au rythme des temps), **Phaser** ;
+- *Espace* : **Écho** (calé sur le tempo : croche pointée), **Ping-pong** (écho qui saute de gauche à droite), **Réverb** (grande salle), **Flanger** ;
+- *Grain* : **Disto**, **Bitcrush** (son numérique grossier : de 6 à 2 bits selon l'intensité), **Hachoir** (le son est coupé à chaque double-croche) ;
+- *Jeu* : **Répét.** (reboucle le morceau de temps en cours : un temps, un demi ou un quart selon l'intensité ; la chanson continue d'avancer dessous),
+  **Roulement** (chaque coup de batterie répété 2, 3 ou 4 fois), **Demi-temps** (tout deux fois plus lent), **Freinage** (le tempo tombe presque à l'arrêt,
+  comme une bande qu'on arrête ; il repart au relâchement) ;
+- *Hauteur et coupes* : **Octave +** / **Octave −** (la mélodie monte ou descend d'une octave), **Sans batt.** et **Sans mél.**
+
 Un effet joue tant qu'on appuie sur son bouton (on peut en tenir plusieurs à la fois) ; avec **Verrou**, un appui l'allume et un autre l'éteint
-(quitter le verrou éteint tout). **Intensité** règle chaque effet, même pendant qu'il joue (fréquence et résonance du filtre, retour de l'écho, dose de disto…).
+(quitter le verrou éteint tout). **Intensité** règle chaque effet, même pendant qu'il joue.
+
+**Passent dans les effets** : on choisit ce qui passe par les effets, piste de batterie par piste et instrument de la mélodie par instrument
+(pastilles allumées = dans les effets, éteintes = son direct), ou d'un coup avec *Tout*, *Batterie*, *Mélodie*, *Rien*. Par défaut, tout passe.
+Cela vaut pour tous les effets, y compris Répét. (seuls les sons aiguillés rebouclent, les autres continuent), Roulement (pistes aiguillées)
+et Octave ± (instruments aiguillés) ; Demi-temps et Freinage changent le tempo, donc tout ; les deux coupes agissent toujours.
+Le réglage est gardé dans le navigateur (ce n'est pas une partie du projet).
 
 Le tempo élastique ou continu et les effets agissent sur ce qu'on entend : ils ne sont pas enregistrés avec le projet et les exports se font sans eux,
 au tempo du morceau. Le clic du métronome ne passe pas par les effets.
