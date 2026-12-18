@@ -451,12 +451,12 @@ function playMelodyStep(s, L, e, when, d, p, left, np) {
 
 // Quel pattern joue au pas `t`, et à quel pas de sa propre boucle (n) ? Hors chanson, c'est le pattern affiché et n = t ;
 // en chanson, on suit la suite de { pattern, mesures } et n repart de 0 à chaque nouvelle entrée (les polymétries repartent avec elle).
-const sg = { on: false, i: 0, start: 0 };
+const sg = { on: false, i: 0, start: 0, from: 0 };      // from : étape de départ de la lecture (l'étape choisie dans la liste)
 function resolveTick(t, g) {
     g = g || sg;
     const S = state.song;
     if (!state.songOn || !S.length) { g.on = false; return { pi: state.cur, n: t, si: -1 }; }
-    if (!g.on) { g.on = true; g.i = 0; g.start = t; }
+    if (!g.on) { g.on = true; g.i = g.from > 0 && g.from < S.length ? g.from : 0; g.start = t; }
     if (g.i >= S.length) g.i = 0;
     let len = S[g.i].r * state.div;
     while (t - g.start >= len) { g.start += len; g.i = (g.i + 1) % S.length; len = S[g.i].r * state.div; }
@@ -543,12 +543,14 @@ function draw() {
     raf = requestAnimationFrame(draw);
 }
 
-function start() {
+// skipCount : pas de mesure de compte (saut vers une étape pendant la lecture)
+function start(skipCount) {
     if (!SeqAudio.init()) return;
     playing = true;
     if (!followOn) setFollow(true);          // chaque lecture repart en suivant la chanson
-    tick = countIn ? -state.div : 0;
+    tick = countIn && !skipCount ? -state.div : 0;
     sg.on = false;
+    sg.from = songSel >= 0 ? songSel : 0;    // mode Chanson : la lecture part de l'étape choisie (sinon de la première)
     wrapCarry = {};
     nextTime = SeqAudio.now() + 0.08;
     queue.length = 0;
@@ -2285,7 +2287,15 @@ songListEl.addEventListener('click', e => {
         save();
         return;
     }
-    songSel = songSel === +c.dataset.i ? -1 : +c.dataset.i;
+    if (playing && state.songOn) {
+        // pendant la lecture : on saute tout de suite au début de cette étape (elle reste choisie : la prochaine lecture partira d'elle)
+        songSel = +c.dataset.i;
+        renderSong();
+        stop();
+        start(true);
+        return;
+    }
+    songSel = songSel === +c.dataset.i ? -1 : +c.dataset.i;      // à l'arrêt : choisir l'étape (départ de la lecture, et réglages en dessous)
     renderSong();
 });
 $('songEdit').addEventListener('click', e => {

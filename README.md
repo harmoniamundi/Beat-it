@@ -188,6 +188,9 @@ la batterie s'affiche même si elle est repliée. Le suivi de la chanson marche 
   leur pattern ou leur durée, les déplacer (← →) ou les retirer. La chanson reboucle à la fin ; une pastille verte marque le pattern et l'étape qui jouent.
   En mode Chanson, la lecture suit les étapes et le pattern affiché sert à les modifier ; à chaque nouvelle étape, les boucles de pistes (polymétrie) et les conditions A:B repartent du début.
   Le premier allumage préremplit la chanson avec les patterns non vides, dans l'ordre.
+- **Départ de la lecture** : la lecture part de l'étape choisie dans la liste (encadrée), ou de la première si aucune ne l'est (retoucher une étape la désélectionne).
+- **Sauter pendant la lecture** : toucher une étape de la liste fait repartir la lecture tout de suite au début de cette étape (sans mesure de compte) ;
+  elle reste choisie, la prochaine lecture partira donc d'elle.
 - **Son continu d'un pattern au suivant** : rien à régler. Une note tenue jusqu'à la dernière case d'une étape, et reprise à la première case
   de l'étape suivante (même ligne, même instrument), sonne d'un seul tenant, sans être rejouée, comme d'une boucle à l'autre.
   Un petit trait vert entre deux étapes montre qu'une note passe de l'une à l'autre. On le coupe partout avec la case « Relier les notes d'une mesure à la suivante ».
