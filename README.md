@@ -119,7 +119,8 @@ Par défaut : Espace jouer / arrêter · ⌥↑ / ⌥↓ tempo ± 5 · T tap tem
 ← / → pattern précédent / suivant · ⌥C / ⌥V copier / coller le pattern · E régler les pas · A accents · G générer la batterie · ⇧G générer la mélodie ·
 ⌥⇧↑ / ⌥⇧↓ mélodie d'un degré · I instrument des cases suivant · ⌥1 / ⌥2 vues Composer / Arranger · ⇧F plein écran · D replier la batterie ·
 ⇧D replier la gamme et les instruments · ⌘B colonne de réglages · X onglet Mixage · ⌘S sauvegarder · ⇧⌘S sauvegarder sous… · ⌘O Sauvegardes ·
-⌘E exporter · ⌘I importer · ⇧T titre du morceau. Fixes : ⌘Z annuler, ⇧⌘Z rétablir, Échap fermer.
+⌘E exporter · ⌘I importer · ⇧T titre du morceau · ⌥3 Arranger : Liste / Table de jeu · O ouvrir la porte · P mode performance · 0 tout voir ·
+R enregistrer la prise. Fixes : ⌘Z annuler, ⇧⌘Z rétablir, Échap fermer ; dans la Table de jeu : Suppr, ⌘D, ⌘C / ⌘V, flèches.
 
 ## Gammes et modes
 
@@ -277,6 +278,44 @@ la batterie s'affiche même si elle est repliée. Le suivi de la chanson marche 
   de la chanson, même vides dans le pattern affiché. Elle garde donc la même taille d'un pattern à l'autre : rien ne saute pendant la lecture.
 - Tout est enregistré avec le projet (projets, export, annuler / refaire). Les anciennes sauvegardes sont reprises : leur motif devient le pattern A.
 
+## Table de jeu (deuxième mode de l'Arrangeur)
+
+Dans la vue **Arranger**, deux boutons à côté de « Patterns » : **Liste** (les étapes à la suite, ci-dessus) et **Table de jeu**. Le mode choisi est aussi
+ce que joue le mode Chanson ; il est enregistré avec le projet. En vue Composer, la barre des patterns montre alors une puce « Table de jeu » qui y mène.
+La première fois, la Liste est posée sur la table en une chaîne.
+
+- **Blocs** : on glisse une lettre (A à H) sur la table, ou on la clique (elle s'ajoute après le bloc choisi, reliée à lui). Un bloc montre l'aperçu de son
+  pattern ; sa largeur suit sa durée (1, 2, 4 ou 8 mesures). Double-clic : ouvrir le pattern dans Composer. Un même pattern peut être posé plusieurs fois.
+- **Flèches** : on tire depuis le rond à droite d'un bloc vers un autre ; la lecture suit les flèches. Une flèche qui revient en arrière fait une boucle
+  (un bloc peut pointer sur lui-même). Un bloc sans sortie termine le chemin : **Fin : arrêt** arrête la lecture, **Fin : départ** repart du départ.
+  Une flèche verte : une note tenue passe d'un bloc à l'autre sans coupure (même règle que la Liste, case « Relier »).
+- **Magnétisme** : **Libre**, **Grille** (les blocs s'alignent sur les points), **Aimant** (un bloc lâché près de la sortie d'un autre s'y accroche et crée la flèche).
+  Maj pendant le geste coupe l'aimant et l'insertion.
+- **Insérer** : un bloc libre lâché sur une flèche s'y glisse (A → B devient A → X → B). **Supprimer** : Suppr, bouton de l'inspecteur, ou glisser le bloc
+  hors de la table ; le chemin se recoud (A → X → B redevient A → B). **Secouer** un bloc (ou « Détacher ») le sort du chemin sans le supprimer.
+- **Sélection** : clic, Maj + clic, Maj + glisser sur le fond (ou bouton **Lasso**, pratique au doigt). Alt + glisser emporte une copie ; ⌘D duplique,
+  ⌘C / ⌘V copient-collent, flèches du clavier : déplacer (Maj : plus loin).
+- **Vue** : glisser le fond, molette ; ⌘ + molette ou pincer pour zoomer ; « Tout voir » ; mini-carte en bas à droite (clic : y aller).
+- **Inspecteur** (en haut à droite, pour le bloc ou la flèche choisis) : pattern, mesures, Porte, Variation, sorties, Départ, tête de lecture ;
+  pour une flèche : sa chance, sa transition, l'inverser.
+- **Embranchements** : un bloc à plusieurs sorties part **au hasard** (la chance de chaque flèche se règle, et l'épaisseur de la flèche la montre),
+  en **alternance**, ou **au choix** (il tourne jusqu'à ce qu'on clique la flèche voulue, ou le bloc d'arrivée, pendant la lecture).
+- **Blocs spéciaux** : **Dé** (part au hasard, sans durée), **Compteur** (n fois par la 1re sortie, puis une fois par la 2e), **Porte** (le pattern tourne
+  jusqu'à ce qu'on l'ouvre : clic sur le bloc qui joue, ou touche O), **Silence** (des mesures sans rien), **Variation** (le pattern rejoué avec quelques coups
+  de batterie sautés, ajoutés en fantômes ou accentués, au hasard).
+- **Transitions** : une flèche peut porter un effet en direct (filtre, écho, réverb, roulement, freinage, répétition, bitcrush), allumé pendant le dernier temps
+  du bloc quand la lecture prend cette flèche, puis éteint (un effet déjà allumé à la main reste allumé).
+- **Lecture** : le bloc qui joue s'allume avec une barre de progression, le suivant pulse, une bille parcourt la flèche sur le dernier temps.
+  Un clic sur un bloc le met **en file** (il jouera à la fin du bloc en cours ; reclic : annulé), un double-clic y **saute** tout de suite.
+  Tout se modifie pendant la lecture (déplacer, relier, insérer, supprimer) : le changement compte au prochain passage de bloc.
+  La lecture part des blocs **Départ** (sinon du bloc le plus à gauche) ; « ▶ Jouer d'ici » dans l'inspecteur part du bloc choisi.
+- **Deux têtes de lecture** : un départ réglé sur « Batterie » et un autre sur « Mélodie » : la batterie suit un chemin, la mélodie un autre
+  (des boucles de longueurs différentes se décalent).
+- **Ponts avec la Liste** : « Poser la liste » pose les étapes de la Liste en chaîne ; « Vers la liste » met dans la Liste le chemin principal (sans hasard :
+  la plus grosse chance, la 1re sortie « au choix », portes ouvertes) ; **● Prise** enregistre le parcours réellement joué (hasards, clics, sauts)
+  et le met dans la Liste à l'arrêt (⌘Z pour annuler). L'export d'une Table de jeu suit le chemin principal ; pour exporter un parcours joué, enregistrez la prise.
+- **Performance** (touche P) : la table en plein écran, gros blocs, boutons Jouer et Ouvrir la porte ; Échap pour sortir.
+
 ## Exporter (audio et MIDI)
 
 Bouton **Exporter** (en haut à gauche). On choisit la durée : le nombre de mesures du pattern affiché (1 à 16) ou, en mode Chanson, la chanson entière une fois.
@@ -334,6 +373,7 @@ app/
   sequencer.js          la grille, la lecture, les réglages
   audio-engine.js       le son (batterie synthétisée, échantillons, synthé, notes FM) et la liste des instruments (TIMBRES) ; SeqAudio.create() en fabrique d'autres moteurs, pour l'export
   editor.js             l'éditeur de son (fenêtre « Éditer le son »)
+  table.js              la Table de jeu : blocs, flèches, parcours des têtes de lecture, mode performance
   projects.js           titre du morceau, disquette, fenêtre « Sauvegardes » (dossiers, copie de sécurité, synchronisation), import
   saved-library.js      sauvegardes : dossiers, recherche, copie de sécurité (repris de Chord Scales)
   saved-sync.js         synchronisation des sauvegardes par fichier ou dépôt GitHub (repris de Chord Scales)

@@ -43,6 +43,7 @@ const KB_ACTIONS = [
     { id: 'insNext',   scope: 'app', group: 'Édition', label: 'Instrument des cases suivant', def: 'i' },
     { id: 'viewCompose', scope: 'app', group: 'Affichage', label: 'Vue Composer', def: 'Alt+1' },
     { id: 'viewArrange', scope: 'app', group: 'Affichage', label: 'Vue Arranger', def: 'Alt+2' },
+    { id: 'viewTable', scope: 'app', group: 'Affichage', label: 'Arranger : Liste / Table de jeu', def: 'Alt+3' },
     { id: 'fsAll',     scope: 'app', group: 'Affichage', label: 'Plein écran : les deux grilles', def: 'Shift+f' },
     { id: 'fsDrum',    scope: 'app', group: 'Affichage', label: 'Plein écran : batterie seule', def: '' },
     { id: 'fsMel',     scope: 'app', group: 'Affichage', label: 'Plein écran : mélodie seule', def: '' },
@@ -52,6 +53,10 @@ const KB_ACTIONS = [
     { id: 'tabRythme', scope: 'app', group: 'Affichage', label: 'Colonne : onglet Rythme', def: '' },
     { id: 'tabMix',    scope: 'app', group: 'Affichage', label: 'Colonne : onglet Mixage', def: 'x' },
     { id: 'tabOptions', scope: 'app', group: 'Affichage', label: 'Colonne : onglet Options', def: '' },
+    { id: 'tableGate', scope: 'app', group: 'Table de jeu', label: 'Ouvrir la porte qui joue', def: 'o' },
+    { id: 'tablePerf', scope: 'app', group: 'Table de jeu', label: 'Mode performance (plein écran)', def: 'p' },
+    { id: 'tableFit',  scope: 'app', group: 'Table de jeu', label: 'Tout voir', def: '0' },
+    { id: 'tableTake', scope: 'app', group: 'Table de jeu', label: 'Enregistrer la prise', def: 'r' },
     { id: 'save',      scope: 'app', group: 'Projet', label: 'Sauvegarder le projet', def: 'Mod+s' },
     { id: 'saveAs',    scope: 'app', group: 'Projet', label: 'Sauvegarder sous…', def: 'Mod+Shift+s' },
     { id: 'saved',     scope: 'app', group: 'Projet', label: 'Fenêtre Sauvegardes', def: 'Mod+o' },
@@ -64,9 +69,10 @@ const KB_ACTIONS = [
 // Raccourcis fixes (affichés dans le panneau, non modifiables) et combinaisons qu'aucune action ne peut prendre.
 const KB_FIXED = [
     ['Mod+z', 'Annuler'], ['Mod+Shift+z', 'Rétablir'], ['Escape', 'Fermer la fenêtre ou les réglages du pas ; quitter le plein écran'],
-    ['Enter', 'Titre : valider'], ['Tab', 'Passer d\'un bouton à l\'autre']
+    ['Enter', 'Titre : valider'], ['Tab', 'Passer d\'un bouton à l\'autre'],
+    ['Delete', 'Table de jeu : supprimer la sélection'], ['Mod+d', 'Table de jeu : dupliquer'], ['Mod+c', 'Table de jeu : copier (puis ⌘V)']
 ];
-const KB_RESERVED = new Set(['Mod+z', 'Mod+Shift+z', 'Mod+y', 'Mod+c', 'Mod+x', 'Mod+v', 'Mod+a',
+const KB_RESERVED = new Set(['Mod+d', 'Delete', 'Backspace', 'Mod+z', 'Mod+Shift+z', 'Mod+y', 'Mod+c', 'Mod+x', 'Mod+v', 'Mod+a',
     'Escape', 'Tab', 'Shift+Tab', 'Enter', 'Shift+Enter', 'Mod+q', 'Mod+w', 'Mod+r', 'Mod+t', 'Mod+n']);
 
 const KB_MODIFIER_KEYS = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'CapsLock', 'Fn', 'OS', 'Dead', 'Unidentified', 'Process']);

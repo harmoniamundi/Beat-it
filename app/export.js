@@ -227,7 +227,8 @@ const Exporter = (() => {
             : 'Un fichier WAV du mix, avec le compresseur général de l’appli. Le rendu tient compte des coupures (M), des solos (S), des volumes, des sons édités et de l’humanisation.';
         loopBox.hidden = p.info.song;
         songNote.hidden = !p.info.song;
-        songNote.textContent = p.info.song ? 'Mode Chanson : toute la chanson est exportée une fois (' + p.info.songBars + ' mesure' + (p.info.songBars > 1 ? 's' : '') + ').' : '';
+        songNote.textContent = p.info.table ? 'Table de jeu : le chemin principal est exporté une fois, sans hasard (portes ouvertes, plus grosse chance à chaque embranchement), ' + p.info.songBars + ' mesure' + (p.info.songBars > 1 ? 's' : '') + '. Pour exporter un parcours joué, enregistrez la prise : elle devient la Liste.'
+            : p.info.song ? 'Mode Chanson : toute la chanson est exportée une fois (' + p.info.songBars + ' mesure' + (p.info.songBars > 1 ? 's' : '') + ').' : '';
         foldChk.parentElement.hidden = p.info.song;
         const bytes = (p.seconds + (p.info.song || !fold ? TAIL : 0)) * SR * 2 * (bits / 8);
         infoEl.textContent = 'Durée : ' + fmtSec(p.seconds) + (kind === 'audio' ? ' · mix ≈ ' + fmtMo(bytes) : '') + ' · tempo ' + p.info.bpm + ' BPM';

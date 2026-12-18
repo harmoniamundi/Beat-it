@@ -156,6 +156,8 @@ function freshState() {
         pats: Array.from({ length: NPAT }, freshPattern),      // les 8 patterns ; pats[cur] est celui qu'on voit et qu'on modifie (state.pat, state.mel… y renvoient)
         cur: 0,
         songOn: false, song: [],                               // chanson : suite de { p : pattern, r : nombre de mesures }
+        songSrc: 'list',                                       // ce que joue le mode Chanson : la Liste ou la Table de jeu (deux modes de l'Arrangeur)
+        board: SeqTable.clean(null),                           // Table de jeu : blocs posés librement et flèches (voir table.js)
         hum: { t: 0, v: 0 },                                   // humanisation : écart de placement et de force (0–100)
         same: 'hold',                                          // cases voisines d'un même instrument : 'hold' = une note tenue, 'repeat' = une note par case
         tie: true,                                             // notes tenues reliées d'une boucle à la suivante (fin de boucle → début)
@@ -234,6 +236,8 @@ function parseInto(s) {
             .filter(e => e && Number.isFinite(e.p) && e.p >= 0 && e.p < NPAT)
             .map(e => ({ p: Math.round(e.p), r: SONG_REPS.indexOf(e.r) !== -1 ? e.r : 1 }));
     }
+    state.songSrc = s.songSrc === 'table' ? 'table' : 'list';
+    state.board = SeqTable.clean(s.board);
     if (s.hum && typeof s.hum === 'object') {
         if (Number.isFinite(s.hum.t)) state.hum.t = clamp(Math.round(s.hum.t), 0, 100);
         if (Number.isFinite(s.hum.v)) state.hum.v = clamp(Math.round(s.hum.v), 0, 100);
@@ -472,15 +476,15 @@ function playMelodyStep(s, L, e, when, d, p, left, np, played, only) {
 const sg = { on: false, i: 0, start: 0, from: 0 };      // from : étape de départ de la lecture (l'étape choisie dans la liste)
 function resolveTick(t, g) {
     g = g || sg;
-    const S = state.song;
-    if (!state.songOn || !S.length) { g.on = false; return { pi: state.cur, n: t, si: -1 }; }
+    const S = g.S || state.song;
+    if (!g.S && (!state.songOn || !S.length)) { g.on = false; return { pi: state.cur, n: t, si: -1 }; }
     if (!g.on) { g.on = true; g.i = g.from > 0 && g.from < S.length ? g.from : 0; g.start = t; }
     if (g.i >= S.length) g.i = 0;
     let len = S[g.i].r * state.div;
     while (t - g.start >= len) { g.start += len; g.i = (g.i + 1) % S.length; len = S[g.i].r * state.div; }
     // link : pattern de l'étape suivante (une note tenue jusqu'au bout de l'étape continue dans ce pattern s'il commence par la même note)
     const link = S[(g.i + 1) % S.length].p;
-    return { pi: S[g.i].p, n: t - g.start, si: g.i, left: len - (t - g.start), link };
+    return { pi: S[g.i].p, n: t - g.start, si: g.i, left: len - (t - g.start), link, v: !!S[g.i].v };
 }
 
 // Export : « joue » la mesure (ou la chanson entière) à blanc et note chaque coup, avec son instant en secondes depuis le début.
@@ -492,14 +496,25 @@ function recordEvents(o) {
         playDrum: (track, drum, when, vel, fx) => { events.push({ k: 'd', track, drum, when: Math.max(0, when), vel, fx }); },
         playNote: (midi, when, dur, vel, fx, key, trim, legato) => { events.push({ k: 'n', midi, when: Math.max(0, when), dur, vel, fx, key, trim, legato: !!legato }); }
     };
-    const song = state.songOn && state.song.length > 0;
-    const bars = song ? state.song.reduce((t, e) => t + e.r, 0) : Math.max(1, o.bars | 0);
+    // Table de jeu : le chemin sans hasard de chaque tête (voir SeqTable.flattenHeads) ; deux têtes = batterie et mélodie à part
+    const plan = tableOn() ? SeqTable.flattenHeads() : null;
+    const song = !!plan || (state.songOn && state.song.length > 0);
+    const bars = plan ? Math.max(1, ...plan.map(h => h.S.reduce((t, e) => t + e.r, 0)))
+        : song ? state.song.reduce((t, e) => t + e.r, 0) : Math.max(1, o.bars | 0);
     const ticks = bars * state.div, d = baseStepDur();
+    const heads = plan ? plan.map(h => ({ part: h.part === 'all' ? null : h.part, g: { on: false, i: 0, start: 0, S: h.S } })) : null;
     const savedAU = AU, savedHum = humOn, savedCarry = wrapCarry;
     AU = rec; humOn = !!o.human; wrapCarry = {};
     try {
         for (let t = 0; t < ticks; t++) {
             const lag = (state.div !== 12 && t % 2 === 1) ? (state.swing / 100) * 0.5 * d : 0;
+            if (heads) {
+                heads.forEach(h => {
+                    const rt = resolveTick(t, h.g);
+                    if (rt.pi >= 0) triggerTick(rt.n, t * d + lag, d, rt.pi, rt.left, rt.link, null, h.part, rt.v);
+                });
+                continue;
+            }
             const rt = resolveTick(t, g);
             triggerTick(rt.n, t * d + lag, d, rt.pi, rt.left, rt.link);
         }
@@ -508,19 +523,27 @@ function recordEvents(o) {
 }
 
 // Joue tout ce qui tombe sur ce pas ; renvoie la position et les pistes déclenchées (pour l'affichage).
-function triggerTick(n, when, d, pi, left, link, only) {
+// part : 'd' (batterie seule) ou 'm' (mélodie seule) quand la Table de jeu a deux têtes de lecture ; vary : bloc « Variation »
+// (quelques coups de batterie sautés, quelques notes fantômes ajoutées, au hasard).
+function triggerTick(n, when, d, pi, left, link, only, part, vary) {
     const p = state.pats[pi], idx = [], fired = [], ins = new Set();
-    DRUMS.forEach((dr, ti) => {
+    if (part !== 'm') DRUMS.forEach((dr, ti) => {
         if (only && fxRouted('d', dr.id) !== only.fx) return;
         const pos = lanePos(dr.id, n, p);
         idx[ti] = pos.idx;
-        const lv = p.pat[dr.id][pos.idx];
+        let lv = p.pat[dr.id][pos.idx];
+        if (vary) {
+            if (lv && dr.id !== 'kick' && Math.random() < 0.18) lv = 0;
+            else if (!lv && dr.fam !== 'body' && Math.random() < 0.07) lv = 3;
+            else if (lv === 1 && Math.random() < 0.12) lv = 2;
+        }
         if (!lv || !audible(dr.id)) return;
         const e = stepExt(dr.id, pos.idx, p);
         if (!passes(e, pos.cycle)) return;
         playDrumHit(dr, e, when, d, lv, p.off[dr.id]);
         fired[ti] = true;
     });
+    if (part === 'd') return { idx, fired, ins };
     const mp = lanePos(MEL, n, p), me = stepExt(MEL, mp.idx, p);
     idx[DRUMS.length] = mp.idx;
     if (passes(me, mp.cycle) && playMelodyStep(mp.idx, effLen(MEL, p), me, when, d, p, left, link >= 0 ? state.pats[link] : null, ins, only)) fired[DRUMS.length] = true;
@@ -542,24 +565,53 @@ function schedule() {
         const when = nextTime + lag;
         const g4 = state.div / 4;
         if ((clickOn || tick < 0) && ((tick % g4) + g4) % g4 === 0) SeqAudio.click(nextTime, ((tick % state.div) + state.div) % state.div === 0);
-        if (tick >= 0) {                                       // (avant 0 : la mesure de compte, clic seul)
-            let rt = resolveTick(tick);                        // (la chanson avance aussi pendant une répétition)
-            const st = live.stutter;
-            let r;
-            if (st) {                                        // effet « Répétition » : les sons aiguillés rebouclent le morceau de temps saisi,
-                if (st.tick == null) { st.tick = tick; st.pi = rt.pi; st.si = rt.si; st.n0 = rt.n - (rt.n % st.len); }   // les autres continuent
-                const plain = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link, { fx: false });
-                rt = { pi: st.pi, si: st.si, n: st.n0 + ((tick - st.tick) % st.len), left: undefined, link: -1 };
-                r = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link, { fx: true });
-                plain.fired.forEach((f, i) => { if (f) r.fired[i] = true; });
-                plain.ins.forEach(k => r.ins.add(k));
-            } else r = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link);
-            queue.push({ tick: st ? rt.n : tick, time: when, idx: r.idx, fired: r.fired, ins: r.ins, pi: rt.pi, si: rt.si });
+        if (tick >= 0 && tableOn()) {                          // Table de jeu : une ou deux têtes suivent les flèches
+            const hs = SeqTable.step(tick);
+            let r = null, pi = -1, n = 0;
+            hs.forEach((h, k) => {
+                if (h.end || h.pi < 0) return;
+                const res = playRt({ pi: h.pi, n: h.n, left: h.left, link: h.link }, when, d, h.part === 'all' ? null : h.part, h.vary, k);
+                if (!r) { r = res; pi = res.pi; n = res.n; return; }
+                res.idx.forEach((x, i) => { if (r.idx[i] == null) r.idx[i] = x; });
+                res.fired.forEach((f, i) => { if (f) r.fired[i] = true; });
+                res.ins.forEach(x => r.ins.add(x));
+            });
+            if (hs.length && hs.every(h => h.end)) queue.push({ time: when, end: true });
+            else queue.push({ tick: n, time: when, idx: r ? r.idx : [], fired: r ? r.fired : [], ins: r ? r.ins : new Set(), pi, si: -1, song: true, tbl: hs, d });
+            if (queue.length > 96) queue.shift();
+        } else if (tick >= 0) {                                // (avant 0 : la mesure de compte, clic seul)
+            const rt = resolveTick(tick);                      // (la chanson avance aussi pendant une répétition)
+            const r = playRt(rt, when, d, null, false, 0);
+            queue.push({ tick: live.stutter ? r.n : tick, time: when, idx: r.idx, fired: r.fired, ins: r.ins, pi: r.pi, si: live.stutter ? r.si : rt.si, song: rt.si >= 0 });
             if (queue.length > 96) queue.shift();
         }
         nextTime += d;
         tick++;
     }
+}
+// Joue un pas d'une tête de lecture. Effet « Répétition » : les sons aiguillés rebouclent le morceau de temps saisi
+// (chaque tête garde le sien), les autres continuent.
+function playRt(rt, when, d, part, vary, k) {
+    const st = live.stutter;
+    if (!st) { const r = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link, null, part, vary); r.pi = rt.pi; r.n = rt.n; r.si = rt.si; return r; }
+    const hs = st.h || (st.h = {});
+    const s = hs[k] || (hs[k] = { tick, pi: rt.pi, si: rt.si, n0: rt.n - (rt.n % st.len) });
+    const plain = triggerTick(rt.n, when, d, rt.pi, rt.left, rt.link, { fx: false }, part, vary);
+    const n = s.n0 + ((tick - s.tick) % st.len);
+    const r = triggerTick(n, when, d, s.pi, undefined, -1, { fx: true }, part, vary);
+    plain.fired.forEach((f, i) => { if (f) r.fired[i] = true; });
+    plain.ins.forEach(x => r.ins.add(x));
+    r.pi = s.pi; r.n = n; r.si = s.si;
+    return r;
+}
+// La Table de jeu joue-t-elle ? (mode Chanson, source « Table », au moins un bloc qui dure)
+const tableOn = () => state.songOn && state.songSrc === 'table' && SeqTable.hasPlayable();
+const songPlaying = () => state.songOn && (state.songSrc === 'table' ? SeqTable.hasPlayable() : state.song.length > 0);
+// Transitions des flèches : l'effet est allumé pendant le dernier temps du bloc, puis éteint (sauf s'il était déjà allumé à la main)
+const transOwned = new Set();
+function transSync(want) {
+    want.forEach(name => { if (!live.fx[name]) { setFx(name, true); if (live.fx[name]) transOwned.add(name); } });
+    Array.from(transOwned).forEach(name => { if (!want.has(name)) { transOwned.delete(name); setFx(name, false); } });
 }
 const clock = makeClock(schedule, 25);
 
@@ -568,17 +620,23 @@ function draw() {
     const t = SeqAudio.now();
     let hit = null;
     while (queue.length && queue[0].time <= t) hit = queue.shift();
+    if (hit && hit.end) { stop(); return; }                // Table de jeu : toutes les têtes sont arrivées au bout
     if (hit) {
-        if (followOn && hit.si >= 0 && hit.pi !== state.cur) followPattern(hit.pi);       // mode Chanson : l'affichage suit le pattern qui joue
+        if (followOn && hit.song && hit.pi >= 0 && hit.pi !== state.cur) followPattern(hit.pi);       // mode Chanson : l'affichage suit le pattern qui joue
         if (hit.pi === state.cur) { setNow(hit); flash(hit.fired); } else clearNow();     // la tête de lecture ne se montre que sur le pattern affiché
         flashMix(hit.fired, hit.ins);                     // pastilles du mixeur : quel que soit le pattern affiché
         markPlaying(hit.pi, hit.si);
+        if (hit.tbl) {
+            SeqTable.markHits(hit.tbl, hit.time, hit.d);
+            transSync(new Set(hit.tbl.map(h => h.trans).filter(Boolean)));
+        }
         if (live.rate) renderLiveTempo();
     }
     raf = requestAnimationFrame(draw);
 }
 
 // skipCount : pas de mesure de compte (saut vers une étape pendant la lecture)
+let tableFrom = null;                    // Table de jeu : bloc de départ demandé (« Jouer d'ici »), pour la prochaine lecture
 function start(skipCount) {
     if (!SeqAudio.init()) return;
     playing = true;
@@ -586,6 +644,8 @@ function start(skipCount) {
     tick = countIn && !skipCount ? -state.div : 0;
     sg.on = false;
     sg.from = songSel >= 0 ? songSel : 0;    // mode Chanson : la lecture part de l'étape choisie (sinon de la première)
+    SeqTable.reset(tableFrom);               // Table de jeu : depuis les départs (ou le bloc « Jouer d'ici »)
+    tableFrom = null;
     wrapCarry = {};
     nextTime = SeqAudio.now() + 0.08;
     queue.length = 0;
@@ -599,6 +659,8 @@ function stop() {
     clock.stop();
     cancelAnimationFrame(raf);
     queue.length = 0;
+    transSync(new Set());
+    SeqTable.onStop();
     SeqAudio.stopAll();
     clearNow();
     markPlaying(-1, -1);
@@ -764,7 +826,8 @@ function makeMelRow(l, r) {
 function wantExtra(keepShown) {
     const want = new Set();
     const pis = new Set([state.cur]);
-    if (state.songOn) state.song.forEach(e => pis.add(e.p));
+    if (state.songOn && state.songSrc === 'table') state.board.blocks.forEach(b => { if (b.k === 'pat') pis.add(b.p); });
+    else if (state.songOn) state.song.forEach(e => pis.add(e.p));
     pis.forEach(pi => {
         const mel = state.pats[pi].mel;
         for (let l = 1; l < LAYERS; l++) {
@@ -1036,6 +1099,7 @@ function updatePlayUI() {
     fp.classList.toggle('is-playing', playing);
     fp.querySelector('.i-play').hidden = playing;
     fp.querySelector('.i-stop').hidden = !playing;
+    SeqTable.renderPlay(playing);
 }
 function renderAll() {
     renderTempo();
@@ -2152,7 +2216,7 @@ function commitHistory() {
     refreshPatHas();
     refreshSongTies();
     renderFoldIns();
-    if (view === 'arrange') renderArr();
+    if (view === 'arrange') { renderArr(); SeqTable.render(); }
     if (typeof Projects !== 'undefined') Projects.refreshSaveButton();      // disquette : bleue dès qu'il y a des changements
 }
 function save() {
@@ -2181,6 +2245,8 @@ function syncAll() {
     mixSig = '';                                         // le mélangeur est reconstruit
     buildAll();
     renderAll();
+    SeqTable.touch();
+    SeqTable.render();
 }
 // Remplace tout le contenu par `data` (projet enregistré, fichier importé, étape de l'historique). Renvoie faux, sans
 // rien changer, si les données sont inutilisables.
@@ -2219,7 +2285,7 @@ function openData(data) {
 function blankData() {
     const d = JSON.parse(JSON.stringify(state)), f = freshState();
     d.pats = f.pats.map(p => Object.assign(p, { pat: mkPat({}), mel: emptyMelLayers() }));
-    d.cur = 0; d.songOn = false; d.song = [];
+    d.cur = 0; d.songOn = false; d.song = []; d.songSrc = 'list'; d.board = SeqTable.clean(null);
     d.preset = '';
     ['mute', 'solo'].forEach(k => { d[k] = f[k]; });
     return d;
@@ -2240,10 +2306,11 @@ Exporter.init({
         return { sounds: JSON.parse(JSON.stringify(state.snd)), vols: { drum: state.drumVol / 100, mel: state.melVol / 100, track } };
     },
     info: () => {
-        const song = state.songOn && state.song.length > 0;
+        const plan = tableOn() ? SeqTable.flattenHeads() : null;
+        const song = !!plan || (state.songOn && state.song.length > 0);
         return {
-            bpm: state.bpm, div: state.div, song,
-            songBars: song ? state.song.reduce((t, e) => t + e.r, 0) : 0,
+            bpm: state.bpm, div: state.div, song, table: !!plan,
+            songBars: plan ? Math.max(1, ...plan.map(h => h.S.reduce((t, e) => t + e.r, 0))) : song ? state.song.reduce((t, e) => t + e.r, 0) : 0,
             drums: DRUMS.map(d => ({ id: d.id, name: d.name }))
         };
     }
@@ -2302,13 +2369,22 @@ function renderPatterns() {
     refreshPatHas();
     $('patPaste').disabled = !patClip;
     $('songToggle').setAttribute('aria-pressed', state.songOn ? 'true' : 'false');
-    $('songBox').hidden = !state.songOn;
+    $('songBox').hidden = !state.songOn || state.songSrc === 'table';
     songListEl.hidden = !state.songOn;
+    renderArrMode();
     renderFollow();
     renderSong();
 }
 function renderSong() {
     songListEl.textContent = '';
+    if (state.songSrc === 'table') {           // la lecture suit la Table de jeu : un seul bouton, qui y mène
+        const c = el('button', 'song-chip table-chip', '⧉ Table de jeu');
+        c.type = 'button'; c.id = 'songTableChip';
+        c.title = 'La lecture suit la Table de jeu (Arranger) : y aller';
+        songListEl.append(c);
+        lastPlay = '';
+        return;
+    }
     if (songSel >= state.song.length) songSel = -1;
     state.song.forEach((e, i) => {
         const lk = songTie(i);
@@ -2341,13 +2417,18 @@ function renderSong() {
 // Sert au petit trait vert entre deux étapes ; la lecture applique la même règle (voir playMelodyStep).
 function songTie(i) {
     const S = state.song;
-    if (!state.tie || state.same === 'repeat' || !S.length) return false;
-    const p = state.pats[S[i].p], np = state.pats[S[(i + 1) % S.length].p];
-    if (S.length === 1 && np === p) return false;            // une seule étape : c'est la boucle ordinaire
+    if (!S.length) return false;
+    if (S.length === 1) return false;                         // une seule étape : c'est la boucle ordinaire
+    return tieOK(S[i].p, S[i].r, S[(i + 1) % S.length].p);
+}
+// Le pattern pa, joué r mesures, se raccorde-t-il au pattern pb ? (même règle pour la Liste et les flèches de la Table)
+function tieOK(pa, r, pb) {
+    if (!state.tie || state.same === 'repeat') return false;
+    const p = state.pats[pa], np = state.pats[pb];
     const d1 = p.dir[MEL], d2 = np.dir[MEL];
     if ((d1 !== 'fwd' && d1 !== 'bwd') || (d2 !== 'fwd' && d2 !== 'bwd')) return false;
     const L1 = effLen(MEL, p), L2 = effLen(MEL, np);
-    if ((S[i].r * state.div) % L1) return false;              // la boucle de la mélodie ne finit pas pile avec l'étape
+    if ((r * state.div) % L1) return false;                   // la boucle de la mélodie ne finit pas pile avec l'étape
     const last = d1 === 'bwd' ? 0 : L1 - 1, first = d2 === 'bwd' ? L2 - 1 : 0;
     for (let r = 0; r < rowsInfo.length; r++) {
         for (const grid of p.mel) { const ins = grid[r][last]; if (ins && stackHas(r, first, ins, np)) return true; }
@@ -2405,7 +2486,7 @@ function onPatClick(e) {
     const b = e.target.closest('.pat-btn');
     if (!b) return;
     // Choisir soi-même un autre pattern pendant la lecture de la chanson : on arrête de suivre, sinon l'affichage repartirait aussitôt
-    if (playing && followOn && state.songOn && state.song.length && +b.dataset.p !== state.cur) setFollow(false);
+    if (playing && followOn && songPlaying() && +b.dataset.p !== state.cur) setFollow(false);
     setPattern(+b.dataset.p);
 }
 patBtnsEl.addEventListener('click', onPatClick);
@@ -2460,6 +2541,7 @@ $('songToggle').addEventListener('click', () => {
 songListEl.addEventListener('click', e => {
     const c = e.target.closest('.song-chip');
     if (!c) return;
+    if (c.id === 'songTableChip') { setView('arrange', true); return; }
     if (c.id === 'songEditToggle') { songEditOpen = !songEditOpen; renderSong(); return; }
     if (c.id === 'songAdd') {
         if (state.song.length >= SONG_MAX) return;
@@ -2513,11 +2595,86 @@ function setView(v, remember) {
         b.classList.toggle('on', on);
         b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    if (v === 'arrange') renderArr();
+    if (v === 'arrange') { renderArr(); SeqTable.show(); }
+    if (v !== 'arrange' && SeqTable.isPerf()) SeqTable.togglePerf();
     if (remember) { try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* ignoré */ } }
     mainEl.scrollTop = 0;
 }
 $('viewTabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view, true); });
+
+// Deux modes de l'Arrangeur : la Liste (étapes à la suite) et la Table de jeu (blocs libres reliés par des flèches).
+// Le mode choisi est aussi ce que joue le mode Chanson ; il est enregistré avec le projet.
+function renderArrMode() {
+    const m = state.songSrc;
+    document.body.dataset.arr = m;
+    $('arrModes').querySelectorAll('[data-arr]').forEach(b => {
+        const on = b.dataset.arr === m;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+}
+function setArrMode(m) {
+    m = m === 'table' ? 'table' : 'list';
+    if (m === state.songSrc) return;
+    state.songSrc = m;
+    if (m === 'table') {
+        state.songOn = true;                         // la Table joue en mode Chanson
+        if (!state.board.blocks.length && state.song.length) {       // première fois : la liste est posée sur la table
+            let x = 0, prev = null;
+            state.song.forEach((e, i) => {
+                const b = { id: state.board.next++, k: 'pat', p: e.p, r: e.r, x, y: 0, g: false, v: false, m: 'rnd', s: i === 0, lane: 'all' };
+                state.board.blocks.push(b);
+                if (prev) state.board.links.push({ id: state.board.next++, a: prev.id, b: b.id, w: 1, fx: '' });
+                prev = b;
+                x += 112 + 40 * Math.log2(e.r) + 24;
+            });
+        }
+    }
+    sg.on = false;
+    SeqTable.touch();
+    if (playing) SeqTable.reset(null);
+    renderPatterns();
+    syncRows(true);
+    if (view === 'arrange') { renderArr(); SeqTable.show(); if (m === 'table') requestAnimationFrame(() => SeqTable.fit()); }
+    save();
+}
+$('arrModes').addEventListener('click', e => { const b = e.target.closest('[data-arr]'); if (b) setArrMode(b.dataset.arr); });
+SeqTable.init({
+    board: () => state.board,
+    div: () => state.div,
+    cur: () => state.cur,
+    save: () => save(),
+    patHas: k => patHas(k),
+    drawThumb: (cv, k) => drawThumb(cv, k),
+    tie: (pa, r, pb) => tieOK(pa, r, pb),
+    openPattern: k => { setPattern(k); setView('compose', true); },
+    toast: t => toast(t),
+    isPlaying: () => playing,
+    toggle: () => toggle(),
+    now: () => SeqAudio.now(),
+    song: () => state.song,
+    setSong: (list, msg) => {
+        state.song = list.slice(0, SONG_MAX).map(e => ({ p: e.p, r: SONG_REPS.indexOf(e.r) !== -1 ? e.r : 1 }));
+        state.songOn = true;
+        songSel = -1;
+        setArrModeForce('list');
+        toast(msg);
+    },
+    playFrom: id => {
+        if (!tableOn()) { state.songOn = true; renderPatterns(); }
+        if (playing) stop();
+        tableFrom = id;
+        start(true);
+    }
+});
+function setArrModeForce(m) {
+    state.songSrc = m;
+    sg.on = false;
+    renderPatterns();
+    syncRows(true);
+    if (view === 'arrange') { renderArr(); SeqTable.show(); }
+    save();
+}
 
 // Vignettes de la vue Arranger : un aperçu de chaque pattern (batterie en haut, mélodie en bas, aux couleurs des instruments)
 const arrGridEl = $('arrGrid');
@@ -2692,7 +2849,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus()
 let kbModal = null, kbSwallowUp = null;
 function choosePattern(k) {
     k = ((k % NPAT) + NPAT) % NPAT;
-    if (playing && followOn && state.songOn && state.song.length && k !== state.cur) setFollow(false);
+    if (playing && followOn && songPlaying() && k !== state.cur) setFollow(false);
     setPattern(k);
 }
 function openAside(tabName) {
@@ -2734,6 +2891,11 @@ function runShortcut(id) {
         case 'insNext': cycleInstrument(1); break;
         case 'viewCompose': setView('compose', true); break;
         case 'viewArrange': setView('arrange', true); break;
+        case 'viewTable': setView('arrange', true); setArrMode(state.songSrc === 'table' ? 'list' : 'table'); break;
+        case 'tableGate': if (!SeqTable.openGate()) toast('Aucune porte ne joue en ce moment.'); else toast('Porte ouverte.'); break;
+        case 'tablePerf': if (view !== 'arrange' || state.songSrc !== 'table') { setView('arrange', true); setArrMode('table'); } SeqTable.togglePerf(); break;
+        case 'tableFit': if (view === 'arrange' && state.songSrc === 'table') SeqTable.fit(); break;
+        case 'tableTake': if (state.songSrc === 'table') SeqTable.toggleTake(); break;
         case 'fsAll': fsToggle('all'); break;
         case 'fsDrum': fsToggle('drum'); break;
         case 'fsMel': fsToggle('mel'); break;
@@ -2756,6 +2918,7 @@ const KB_NON_TEXT = ['range', 'checkbox', 'radio', 'button', 'file', 'color'];
 document.addEventListener('keydown', e => {
     if (kbModal || e.defaultPrevented || e.isComposing) return;
     if (Exporter.isOpen() || SoundEditor.isOpen && SoundEditor.isOpen()) return;
+    if (!Projects.isOpen() && SeqTable.handleKey(e)) { e.preventDefault(); e.stopPropagation(); return; }     // Table de jeu : Suppr, flèches, ⌘D, ⌘C / ⌘V, Échap
     // Sauvegarde (⌘S) : partout, même pendant une saisie (sinon le navigateur proposerait d'enregistrer la page)
     const id0 = Shortcuts.kbActionForEvent(e, 'app');
     if (id0 === 'save' || id0 === 'saveAs') { e.preventDefault(); if (!e.repeat) runShortcut(id0); return; }
@@ -2789,7 +2952,8 @@ const KB_TITLES = {
     '#drumGen': 'drumGen', '#melGen': 'melGen', '#drumRand': 'drumRand', '#melRand': 'melRand', '#melUp': 'melUp', '#melDown': 'melDown',
     '#fsAllBtn': 'fsAll', '.fs-open[data-fs="drum"]': 'fsDrum', '.fs-open[data-fs="mel"]': 'fsMel', '#drumFold': 'foldDrums', '#melSetFold': 'foldMel',
     '#asideBtn': 'aside', '#savedBtn': 'saved', '#expBtn': 'export', '#importBtn': 'import', '#songTitle': 'title',
-    '#viewTabs [data-view="compose"]': 'viewCompose', '#viewTabs [data-view="arrange"]': 'viewArrange'
+    '#viewTabs [data-view="compose"]': 'viewCompose', '#viewTabs [data-view="arrange"]': 'viewArrange',
+    '#arrModes [data-arr="table"]': 'viewTable', '#tbPerf': 'tablePerf', '#tbFit': 'tableFit', '#tbTake': 'tableTake', '#tbPerfGate': 'tableGate'
 };
 let kbTitleObs = null;
 function kbDecorate(elm) {

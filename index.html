@@ -315,6 +315,10 @@
                 <div class="bar">
                     <div class="bar-left">
                         <h2 id="patTitle">Patterns</h2>
+                        <div id="arrModes" class="seg arr-modes" role="group" aria-label="Mode de l'Arrangeur (et ce que joue le mode Chanson)">
+                            <button type="button" data-arr="list" title="Les étapes de la chanson, à la suite">Liste</button>
+                            <button type="button" data-arr="table" title="Table de jeu : blocs posés librement, reliés par des flèches">Table de jeu</button>
+                        </div>
                         <div id="patBtns" class="pat-btns" role="group" aria-labelledby="patTitle"></div>
                     </div>
                     <button type="button" id="songToggle" class="btn-sm btn-toggle" aria-pressed="false" title="Enchaîner les patterns : la chanson">Chanson</button>
@@ -456,6 +460,68 @@
             <section id="arrPanel" class="panel view-panel" aria-labelledby="arrTitle">
                 <div class="bar"><div class="bar-left"><h2 id="arrTitle">Les 8 patterns</h2></div></div>
                 <div id="arrGrid" class="arr-grid"></div>
+            </section>
+
+            <section id="tablePanel" class="panel tb-panel" aria-labelledby="tbTitle">
+                <div class="tb-bar">
+                    <div class="tb-row">
+                        <h2 id="tbTitle" class="tb-title">Table de jeu</h2>
+                        <div id="tbPalette" class="tb-palette" role="group" aria-label="Patterns à poser : glisser sur la table, ou cliquer"></div>
+                        <span class="tb-sep" aria-hidden="true"></span>
+                        <div id="tbSpecials" class="tb-palette" role="group" aria-label="Blocs spéciaux">
+                            <button type="button" class="tb-chip sp" data-add="dice" title="Dé : part au hasard vers une de ses sorties (cliquer une flèche règle sa chance)">⚄ Dé</button>
+                            <button type="button" class="tb-chip sp" data-add="count" title="Compteur : n fois par la 1re sortie, puis une fois par la 2e">3× Compteur</button>
+                            <button type="button" class="tb-chip sp" data-add="gate" title="Porte : le pattern affiché tourne en boucle jusqu'à ce qu'on ouvre la porte (clic sur le bloc ou touche O)">‖ Porte</button>
+                            <button type="button" class="tb-chip sp" data-add="rest" title="Silence : une mesure sans rien">— Silence</button>
+                            <button type="button" class="tb-chip sp" data-add="vary" title="Variation : le pattern affiché, rejoué avec quelques coups de batterie changés au hasard">~ Variation</button>
+                        </div>
+                    </div>
+                    <div class="tb-row">
+                        <div id="tbSnap" class="seg tb-seg" role="group" aria-label="Magnétisme (Maj pendant le geste : le couper)">
+                            <button type="button" data-snap="free" title="Les blocs restent où on les lâche">Libre</button>
+                            <button type="button" data-snap="grid" title="Les blocs s'alignent sur les points">Grille</button>
+                            <button type="button" data-snap="magnet" title="Un bloc lâché près de la sortie d'un autre s'y accroche et crée la flèche">Aimant</button>
+                        </div>
+                        <div id="tbEnd" class="seg tb-seg" role="group" aria-label="Au bout d'un chemin (bloc sans sortie)">
+                            <button type="button" data-end="stop" title="Un bloc sans sortie termine la lecture">Fin : arrêt</button>
+                            <button type="button" data-end="loop" title="Un bloc sans sortie renvoie au départ">Fin : départ</button>
+                        </div>
+                        <button type="button" id="tbLasso" class="btn-sm btn-toggle" aria-pressed="false" title="Sélection au lasso (sinon : Maj + glisser sur le fond)">Lasso</button>
+                        <div class="tb-zoom" role="group" aria-label="Zoom">
+                            <button type="button" id="tbZoomOut" class="btn-sm" aria-label="Zoom arrière">−</button>
+                            <button type="button" id="tbFit" class="btn-sm" title="Tout voir">Tout voir</button>
+                            <button type="button" id="tbZoomIn" class="btn-sm" aria-label="Zoom avant">+</button>
+                        </div>
+                        <span class="tb-grow"></span>
+                        <button type="button" id="tbFromList" class="btn-sm" title="Pose les étapes de la Liste sur la table, en une chaîne">Poser la liste</button>
+                        <button type="button" id="tbToList" class="btn-sm" title="Le chemin principal (sans hasard) devient la Liste, pour l'exporter ou le retoucher">Vers la liste</button>
+                        <button type="button" id="tbTake" class="btn-sm btn-toggle tb-take" aria-pressed="false" title="Enregistre le parcours réellement joué (hasards, clics, embranchements) ; à l'arrêt, il devient la Liste">● Prise</button>
+                        <button type="button" id="tbPerf" class="btn-sm btn-toggle" aria-pressed="false" title="Mode performance : la table en plein écran">Performance</button>
+                        <button type="button" id="tbPerfGate" class="btn-sm tb-perf-only" title="Ouvrir la porte qui joue">‖ Ouvrir</button>
+                        <button type="button" id="tbPerfPlay" class="btn-play tb-perf-only" aria-label="Jouer">▶</button>
+                        <button type="button" id="tbPerfExit" class="btn-ico tb-perf-only" title="Quitter le mode performance (Échap)" aria-label="Quitter le mode performance">✕</button>
+                    </div>
+                </div>
+                <div id="tbWrap" class="tb-wrap" tabindex="0" aria-label="Table de jeu : blocs et flèches">
+                    <div id="tbWorld" class="tb-world"><svg id="tbLinks" class="tb-links" aria-hidden="true"></svg></div>
+                    <div id="tbEmpty" class="tb-empty" hidden>
+                        <strong>Posez votre premier bloc</strong>
+                        <span>Glissez une lettre (un pattern) sur la table, ou cliquez-la. Tirez ensuite une flèche depuis le rond à droite d'un bloc vers un autre : la lecture suivra les flèches.</span>
+                    </div>
+                    <div id="tbInsp" class="tb-insp" hidden></div>
+                    <canvas id="tbMini" class="tb-mini" width="160" height="100" aria-hidden="true"></canvas>
+                </div>
+                <details class="tb-help">
+                    <summary>Gestes</summary>
+                    <ul>
+                        <li><b>Poser</b> : glisser une lettre sur la table ; un clic l'ajoute après le bloc choisi, relié à lui. Lâché sur une flèche, un bloc s'y insère.</li>
+                        <li><b>Relier</b> : tirer depuis le rond à droite d'un bloc. Un bloc à plusieurs sorties choisit au hasard, en alternance ou au choix (réglage du bloc).</li>
+                        <li><b>Retirer</b> : Suppr, ou glisser le bloc hors de la table : le chemin se recoud. Secouer un bloc le détache sans le supprimer.</li>
+                        <li><b>Déplacer la vue</b> : glisser le fond, molette, pincer ou ⌘ + molette pour zoomer ; mini-carte en bas à droite. Maj + glisser : lasso. Alt + glisser : copie.</li>
+                        <li><b>Pendant la lecture</b> : un clic sur un bloc le met en file (il jouera à la fin du bloc en cours), un double-clic y saute tout de suite. Un clic sur une porte qui joue l'ouvre ; sur une flèche d'un bloc « au choix », la choisit. Les modifications comptent au prochain passage de bloc.</li>
+                        <li><b>Départs</b> : un bloc « Départ » lance la lecture. Un départ Batterie et un départ Mélodie : deux têtes de lecture indépendantes.</li>
+                    </ul>
+                </details>
             </section>
 
             <div class="help">
@@ -635,6 +701,7 @@
 <script src="app/saved-library.js"></script>
 <script src="app/saved-sync.js"></script>
 <script src="app/shortcuts.js"></script>
+<script src="app/table.js"></script>
 <script src="app/projects.js"></script>
 <script src="app/export.js"></script>
 <script src="app/sequencer.js"></script>
