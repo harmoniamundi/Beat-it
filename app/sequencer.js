@@ -288,6 +288,7 @@ function parsePattern(s, p) {
         const src = (Array.isArray(s.mel[0]) && Array.isArray(s.mel[0][0])) ? s.mel : [s.mel];
         p.mel = Array.from({ length: LAYERS }, (_, l) => Array.from({ length: MAXROWS }, (_, r) =>
             Array.from({ length: MAXSTEPS }, (_, i) => cell(src[l] && src[l][r] && src[l][r][i]))));
+        tidyLayers(p.mel);                       // chaque instrument sur sa ligne (voir tidyLayers)
     }
     LANES.forEach(id => {
         if (s.len && Number.isFinite(s.len[id])) p.len[id] = clamp(Math.round(s.len[id]), 0, MAXSTEPS);
@@ -853,6 +854,53 @@ function makeMelRow(l, r) {
     return row;
 }
 
+// Rangement des couches : sur un degré où plusieurs instruments jouent en même temps (ce qui ouvre une 2e ou 3e ligne),
+// chaque instrument garde sa propre ligne, pour toutes ses notes de ce degré, et pas seulement celles qui tombent en même
+// temps qu'un autre. La ligne principale va à l'instrument qui a le plus de notes sur ce degré (à égalité : celui qui était
+// déjà le plus haut, puis le premier dans le temps). Un degré sans notes simultanées tient sur la ligne principale. Au-delà de
+// 3 instruments sur un même degré, les suivants prennent une ligne libre au cas par cas. Le son ne change pas (une note
+// tenue d'un instrument est reconnue d'une ligne à l'autre) : seul l'affichage est plus lisible.
+// Range les couches de la mélodie `mel` ([couche][degré][pas]) ; renvoie vrai si quelque chose a bougé.
+function tidyLayers(mel) {
+    let changed = false;
+    for (let r = 0; r < MAXROWS; r++) {
+        const steps = [];
+        let need = 0;
+        const info = new Map();                       // instrument → { n : nombre de notes, l : couche la plus haute, i : premier pas }
+        for (let i = 0; i < MAXSTEPS; i++) {
+            const here = [];
+            for (let l = 0; l < LAYERS; l++) {
+                const ins = mel[l] && mel[l][r] && mel[l][r][i];
+                if (!ins) continue;
+                here.push(ins);
+                const o = info.get(ins);
+                if (o) { o.n++; o.l = Math.min(o.l, l); } else info.set(ins, { n: 1, l, i });
+            }
+            steps.push(here);
+            need = Math.max(need, here.length);
+        }
+        if (!need) continue;
+        const pref = new Map();
+        if (need > 1) {
+            Array.from(info.keys())
+                .sort((a, b) => info.get(b).n - info.get(a).n || info.get(a).l - info.get(b).l || info.get(a).i - info.get(b).i)
+                .slice(0, LAYERS).forEach((ins, k) => pref.set(ins, k));
+        }
+        for (let i = 0; i < MAXSTEPS; i++) {
+            const place = Array(LAYERS).fill(0), rest = [];
+            steps[i].forEach(ins => {
+                const k = need > 1 ? pref.get(ins) : 0;
+                if (k !== undefined && !place[k]) place[k] = ins; else rest.push(ins);
+            });
+            rest.forEach(ins => { const k = place.indexOf(0); if (k >= 0) place[k] = ins; });
+            for (let l = 0; l < LAYERS; l++) {
+                if ((mel[l][r][i] || 0) !== place[l]) { mel[l][r][i] = place[l]; changed = true; }
+            }
+        }
+    }
+    return changed;
+}
+
 // Lignes de couches à montrer : celles qui contiennent des notes (et, pendant un geste, celles déjà affichées, pour que
 // la grille ne bouge pas sous le doigt).
 // En mode Chanson, on prend les lignes de TOUS les patterns de la chanson (plus celui affiché) : la grille a donc la même
@@ -875,6 +923,7 @@ function wantExtra(keepShown) {
 }
 function buildMelody() {
     const N = state.div;
+    state.pats.forEach(p => tidyLayers(p.mel));
     shownExtra = wantExtra(false);
     melRowsEl.textContent = '';
     mBtns = Array.from({ length: LAYERS }, () => []);
@@ -894,6 +943,7 @@ function buildMelody() {
 // Ajoute ou retire les lignes de couches sans reconstruire la grille (les cases en cours de geste restent en place).
 // `final` : fin de geste, on retire aussi les lignes devenues vides.
 function syncRows(final) {
+    const tidied = final && tidyLayers(state.mel);      // fin de geste : chaque instrument reprend sa ligne
     const want = wantExtra(!final);
     let changed = false;
     shownExtra.forEach(k => {
@@ -919,6 +969,7 @@ function syncRows(final) {
         changed = true;
     });
     if (changed) decorate();
+    if (tidied) refreshMelSteps();
     renderMixer();
 }
 

@@ -139,6 +139,9 @@ on peut donc mélanger (une ligne de basse, un accord d'orgue, une mélodie de f
 - **Superposition** : cliquer une case déjà prise par un autre instrument ajoute l'instrument choisi sur une **ligne en dessous**, au même degré et au même pas (3 couches au plus par degré). La ligne apparaît quand elle contient une note et disparaît quand elle est vide.
   Recliquer là où l'instrument choisi est déjà présent le retire. **Alt + clic** remplace la case cliquée par l'instrument choisi ; **Maj + clic** efface la case cliquée, quel que soit son instrument.
   Un même instrument ne se pose qu'une fois par degré et par pas.
+- **Une ligne par instrument** : quand deux ou trois instruments jouent la même note au même pas, le degré s'ouvre sur une 2e (ou 3e) ligne,
+  et chaque instrument y garde sa propre ligne pour toutes ses notes de ce degré (la ligne principale va à celui qui en a le plus).
+  Le rangement se fait à la fin de chaque geste, à l'ouverture d'un projet et après « Générer » ; il ne change rien au son.
 - Des cases voisines d'un **même instrument** sur un même degré forment une note tenue (même si elles sont sur des couches différentes) ; un autre instrument recommence une note.
 - « Octave » (à droite de la palette) décale tout un instrument de −3 à +3 octaves sans toucher à la grille
   (la basse est proposée 2 octaves plus bas, comme son registre naturel).
