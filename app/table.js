@@ -453,24 +453,35 @@ function render() {
     if (lastHits) markHits(lastHits.list, lastHits.time, lastHits.d);
     if (!viewSaved && B.blocks.length) { viewSaved = true; requestAnimationFrame(fit); }      // premier affichage : tout voir
 }
-function anchors(B, l) {
-    const a = byId(B, l.a), b = byId(B, l.b);
-    return { a, b, x1: a.x + blockW(a), y1: a.y + BH / 2, x2: b.x, y2: b.y + BH / 2 };
+// Tracé d'une flèche, au plus simple :
+//   - vers un bloc franchement à droite : de la sortie (rond à droite) à l'entrée (bord gauche), courbe douce ;
+//   - sinon : ligne directe d'un bord à l'autre, sur l'axe des deux centres ; si une flèche va aussi en sens inverse,
+//     chacune s'écarte un peu de son côté pour qu'on les distingue ;
+//   - un bloc qui pointe sur lui-même : petite anse au coin en haut à droite.
+function edgePoint(b, tx, ty) {
+    const w = blockW(b), cx = b.x + w / 2, cy = b.y + BH / 2, dx = tx - cx, dy = ty - cy;
+    if (!dx && !dy) return { x: cx, y: cy };
+    const t = Math.min(dx ? (w / 2) / Math.abs(dx) : Infinity, dy ? (BH / 2) / Math.abs(dy) : Infinity);
+    return { x: cx + dx * t, y: cy + dy * t };
 }
 function pathD(B, l) {
-    const { a, b, x1, y1, x2, y2 } = anchors(B, l);
+    const a = byId(B, l.a), b = byId(B, l.b), wa = blockW(a);
     if (a === b) {
-        const top = a.y - 46, cx = a.x + blockW(a) / 2;
-        return 'M' + x1 + ' ' + y1 + ' C' + (x1 + 44) + ' ' + y1 + ' ' + (x1 + 30) + ' ' + top + ' ' + cx + ' ' + top +
-            ' C' + (a.x - 30) + ' ' + top + ' ' + (a.x - 44) + ' ' + y2 + ' ' + (x2 - 2) + ' ' + y2;
+        const x = a.x + wa, y = a.y;
+        return 'M' + (x - 26) + ' ' + y + ' C' + (x - 26) + ' ' + (y - 34) + ' ' + (x + 34) + ' ' + (y + 14) + ' ' + x + ' ' + (y + 16);
     }
-    if (x2 >= x1 + 24) {
-        const k = Math.max(30, (x2 - x1) / 2);
+    const x1 = a.x + wa, y1 = a.y + BH / 2, x2 = b.x, y2 = b.y + BH / 2;
+    const both = linkExists(B, l.b, l.a);
+    if (x2 >= x1 + 28 && !both) {                                // vers la droite : courbe douce de sortie à entrée
+        const k = Math.min(50, (x2 - x1) / 2);
         return 'M' + x1 + ' ' + y1 + ' C' + (x1 + k) + ' ' + y1 + ' ' + (x2 - k) + ' ' + y2 + ' ' + x2 + ' ' + y2;
     }
-    const yb = Math.max(a.y, b.y) + BH + 34, mx = (x1 + x2) / 2;
-    return 'M' + x1 + ' ' + y1 + ' C' + (x1 + 70) + ' ' + y1 + ' ' + (x1 + 70) + ' ' + yb + ' ' + mx + ' ' + yb +
-        ' C' + (x2 - 70) + ' ' + yb + ' ' + (x2 - 70) + ' ' + y2 + ' ' + x2 + ' ' + y2;
+    const ca = { x: a.x + wa / 2, y: a.y + BH / 2 }, cb = { x: b.x + blockW(b) / 2, y: b.y + BH / 2 };
+    const p = edgePoint(a, cb.x, cb.y), q = edgePoint(b, ca.x, ca.y);
+    if (!both) return 'M' + p.x + ' ' + p.y + ' L' + q.x + ' ' + q.y;
+    const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1, off = 16;
+    const nx = -dy / len * off, ny = dx / len * off;               // écart sur le côté (à droite du sens de marche)
+    return 'M' + (p.x + nx * 0.6) + ' ' + (p.y + ny * 0.6) + ' Q' + ((p.x + q.x) / 2 + nx * 1.6) + ' ' + ((p.y + q.y) / 2 + ny * 1.6) + ' ' + (q.x + nx * 0.6) + ' ' + (q.y + ny * 0.6);
 }
 function linkLabel(B, l) {
     const a = byId(B, l.a), outs = outsOf(B, l.a), bits = [];
